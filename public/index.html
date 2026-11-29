@@ -13,7 +13,16 @@
     <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   </head>
   <body>
-    <div class="app-notice" id="appNotice" role="status" aria-live="polite" hidden></div>
+    <div class="app-loader" id="appLoader" role="status" aria-live="polite" aria-busy="true">
+      <div class="app-loader-content">
+        <svg class="app-loader-spinner" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+          <circle class="app-loader-track" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="app-loader-indicator" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <p id="appLoaderText">Yükleniyor…</p>
+      </div>
+    </div>
+    <div class="app-notice" id="appNotice" aria-live="polite" aria-atomic="true" hidden></div>
     <div class="auth-backdrop" id="authBackdrop">
       <section class="onboarding-shell" aria-live="polite">
         <div class="onboarding-intro">
@@ -83,21 +92,23 @@
         <button class="cinematic-close" id="closeCinematicBtn" type="button" aria-label="Kapat">×</button>
 
         <!-- Stepper -->
-        <div class="cinematic-stepper">
-          <div class="cinematic-step-item active" data-step-indicator="1">
-            <span class="step-num">01</span>
-            <span class="step-text">Seviye</span>
-          </div>
-          <div class="cinematic-step-divider"></div>
-          <div class="cinematic-step-item" data-step-indicator="2">
-            <span class="step-num">02</span>
-            <span class="step-text">Favoriler</span>
-          </div>
-          <div class="cinematic-step-divider"></div>
-          <div class="cinematic-step-item" data-step-indicator="3">
-            <span class="step-num">03</span>
-            <span class="step-text">Başlangıç Klibi</span>
-          </div>
+        <div class="cinematic-stepper" aria-label="Başlangıç adımları">
+          <h2 class="sr-only">Başlangıç adımları</h2>
+          <div class="cinematic-step-progress" aria-hidden="true"><div id="cinematicStepProgress"></div></div>
+          <ol class="cinematic-step-list">
+            <li class="cinematic-step-item active" data-step-indicator="1">
+              <span class="step-text">Seviye</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/></svg>
+            </li>
+            <li class="cinematic-step-item" data-step-indicator="2">
+              <span class="step-text">Favoriler</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            </li>
+            <li class="cinematic-step-item" data-step-indicator="3">
+              <span class="step-text">Başlangıç klibi</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+            </li>
+          </ol>
         </div>
 
         <!-- Adım 1: Seviye Seçimi -->
@@ -400,6 +411,15 @@
       <div class="app-content">
       <header class="app-header">
         <div class="header-context">
+          <nav class="app-breadcrumbs" aria-label="Breadcrumb">
+            <ol>
+              <li><a href="/">Ana Sayfa</a></li>
+              <li class="breadcrumb-separator" aria-hidden="true"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg></li>
+              <li><a id="breadcrumbSectionLink" href="/ogren">Öğren</a></li>
+              <li class="breadcrumb-separator" aria-hidden="true"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg></li>
+              <li><span id="breadcrumbCurrent" aria-current="page">Pratik</span></li>
+            </ol>
+          </nav>
           <strong>Öğren</strong>
         </div>
         <button type="button" class="library-trigger-btn" id="libraryTriggerBtn">
@@ -414,13 +434,10 @@
           <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
         </div>
         <div class="header-profile-wrap">
-          <div class="glass-radio-group" title="Temayı değiştir">
-            <input type="radio" name="theme" id="theme-light" value="light" aria-label="Açık tema" />
-            <label for="theme-light">Açık</label>
-            <input type="radio" name="theme" id="theme-dark" value="dark" aria-label="Koyu tema" />
-            <label for="theme-dark">Koyu</label>
-            <div class="glass-glider"></div>
-          </div>
+          <label class="theme-switch" for="themeToggle" title="Temayı değiştir">
+            <input type="checkbox" id="themeToggle" aria-label="Koyu temaya geç" />
+            <span aria-hidden="true"></span>
+          </label>
           <button class="header-profile-button" type="button" id="headerProfileButton" aria-label="Profil menüsünü aç">
             <span class="avatar avatar-small" id="headerAvatar">S</span>
             <span class="header-profile-name" id="headerProfileName">Misafir</span>
@@ -668,6 +685,7 @@
           <div class="library-grid" id="libraryGrid">
             <!-- JavaScript dinamik dolduracak -->
           </div>
+          <nav class="library-pagination" id="libraryPagination" aria-label="Klip sayfaları" hidden></nav>
         </div>
       </div>
 

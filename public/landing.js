@@ -92,6 +92,37 @@ const proPrice = document.getElementById("proPrice");
 const proPeriod = document.getElementById("proPeriod");
 const proBillingNote = document.getElementById("proBillingNote");
 const proCheckoutBtn = document.getElementById("proCheckoutBtn");
+let landingToastTimer;
+
+function showLandingToast(message, type = "error", action) {
+  const region = document.getElementById("landingToastRegion");
+  if (!region) return;
+  const isError = type === "error";
+  const icon = isError
+    ? `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>`
+    : `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`;
+  const toast = document.createElement("div");
+  toast.className = `landing-toast ${isError ? "is-error" : "is-success"}`;
+  toast.setAttribute("role", isError ? "alert" : "status");
+  toast.innerHTML = `<span class="landing-toast-icon">${icon}</span><div class="landing-toast-copy"><strong>${isError ? "Ödeme başlatılamadı" : "Tamamlandı"}</strong><p></p><div class="landing-toast-actions"></div></div><button type="button" class="landing-toast-dismiss" aria-label="Bildirimi kapat">×</button>`;
+  toast.querySelector("p").textContent = message;
+  const dismiss = () => {
+    toast.classList.add("is-hiding");
+    window.setTimeout(() => { if (region.contains(toast)) region.hidden = true; }, 180);
+  };
+  toast.querySelector(".landing-toast-dismiss").addEventListener("click", dismiss);
+  if (action?.label && typeof action.onClick === "function") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = action.label;
+    button.addEventListener("click", () => { dismiss(); action.onClick(); });
+    toast.querySelector(".landing-toast-actions").append(button);
+  }
+  region.replaceChildren(toast);
+  region.hidden = false;
+  window.clearTimeout(landingToastTimer);
+  landingToastTimer = window.setTimeout(() => { if (region.contains(toast)) dismiss(); }, 6000);
+}
 
 function updateBillingPeriod(period) {
   const yearly = period === "yearly";
@@ -124,7 +155,7 @@ async function startCheckout(plan) {
     if (!response.ok || !data.url) throw new Error(data.error || "Ödeme oturumu oluşturulamadı.");
     window.location.href = data.url;
   } catch (error) {
-    window.alert(error.message || "Ödeme şu anda başlatılamıyor.");
+    showLandingToast(error.message || "Ödeme şu anda başlatılamıyor.", "error", { label: "Tekrar dene", onClick: () => startCheckout(plan) });
     if (proCheckoutBtn) proCheckoutBtn.innerHTML = "Pro’ya geç <span>→</span>";
     updateBillingPeriod(document.querySelector('input[name="billingPeriod"]:checked')?.value || "monthly");
   } finally {

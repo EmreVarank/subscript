@@ -42,6 +42,24 @@ let currentClipDocTitle = "subscript. — İngilizce Dinleme Pratiği";
 
 // ─── DOM helpers ──────────────────────────────────────────────────────────────
 const $ = (id) => document.getElementById(id);
+let appLoaderTimer;
+
+function setAppLoading(visible, message = "Yükleniyor…") {
+  const loader = $("appLoader");
+  const text = $("appLoaderText");
+  if (!loader) return;
+  window.clearTimeout(appLoaderTimer);
+  if (text) text.textContent = message;
+  if (visible) {
+    loader.hidden = false;
+    loader.setAttribute("aria-busy", "true");
+    requestAnimationFrame(() => loader.classList.remove("is-hiding"));
+    return;
+  }
+  loader.setAttribute("aria-busy", "false");
+  loader.classList.add("is-hiding");
+  appLoaderTimer = window.setTimeout(() => { loader.hidden = true; }, 220);
+}
 const escapeHtml = (value) => String(value ?? "")
   .replace(/&/g, "&amp;")
   .replace(/</g, "&lt;")
@@ -726,6 +744,8 @@ let globalCatalog = [];
 let currentDataFile = "";
 let libraryQuery = "";
 let libraryLevel = "all";
+let libraryPage = 1;
+const LIBRARY_PAGE_SIZE = 4;
 
 let authToken = "";
 let authUser = null;
@@ -736,22 +756,44 @@ const loginBackdrop = $("loginBackdrop");
 function applyTheme(theme) {
   const isDark = theme === "dark";
   document.body.classList.toggle("dark-theme", isDark);
-  $(`theme-${isDark ? "dark" : "light"}`).checked = true;
+  const themeToggle = $("themeToggle");
+  if (themeToggle) {
+    themeToggle.checked = isDark;
+    themeToggle.setAttribute("aria-label", isDark ? "Açık temaya geç" : "Koyu temaya geç");
+  }
 }
 
 let noticeTimer = null;
-function showAppNotice(message) {
+function showAppNotice(message, type = "info", action) {
   const notice = $("appNotice");
   if (!notice) return;
-  notice.textContent = message;
+  const isError = type === "error";
+  const isSuccess = type === "success";
+  const icon = isError
+    ? `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>`
+    : `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`;
+  const toast = document.createElement("div");
+  toast.className = `app-toast app-toast-${isError ? "error" : isSuccess ? "success" : "info"}`;
+  toast.setAttribute("role", isError ? "alert" : "status");
+  toast.innerHTML = `<span class="app-toast-icon">${icon}</span><div class="app-toast-copy"><p>${isError ? "İşlem tamamlanamadı" : isSuccess ? "Tamamlandı" : "Bilgi"}</p><small></small><div class="app-toast-actions"></div></div><button type="button" class="app-toast-dismiss" aria-label="Bildirimi kapat"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg></button>`;
+  toast.querySelector("small").textContent = message;
+  const dismiss = () => {
+    toast.classList.add("is-hiding");
+    window.setTimeout(() => { if (notice.contains(toast)) notice.hidden = true; }, 180);
+  };
+  toast.querySelector(".app-toast-dismiss").addEventListener("click", dismiss);
+  if (action?.label && typeof action.onClick === "function") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = action.label;
+    button.addEventListener("click", () => { dismiss(); action.onClick(); });
+    toast.querySelector(".app-toast-actions").append(button);
+  }
+  notice.replaceChildren(toast);
   notice.hidden = false;
-  notice.classList.remove("is-visible");
-  void notice.offsetWidth;
-  notice.classList.add("is-visible");
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => {
-    notice.classList.remove("is-visible");
-    notice.hidden = true;
+    if (notice.contains(toast)) dismiss();
   }, 5000);
 }
 
@@ -764,7 +806,7 @@ async function apiRequest(path, options = {}) {
       headers: { "Content-Type": "application/json", ...(options.headers || {}) }
     });
   } catch (error) {
-    showAppNotice("Sunucuya bağlanılamadı. İnternet bağlantını kontrol edip tekrar dene.");
+    showAppNotice("Sunucuya bağlanılamadı. İnternet bağlantını kontrol edip tekrar dene.", "error");
     throw error;
   }
   const body = await res.json().catch(() => ({}));
@@ -1092,14 +1134,22 @@ function applyAvatarStyle(initials) {
   const avatarStyle = authUser?.avatarStyle || "lorelei";
   const avatarSeed = authUser?.avatarSeed || authUser?.name || initials || "subscript";
   const avatarUrl = buildDicebearUrl(avatarStyle, avatarSeed);
+  const profilePhotos = {
+    violet: { alt: "Priya Natarajan", src: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=160&h=160" },
+    ocean: { alt: "Marcus Boyle", src: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=160&h=160" },
+    sunset: { alt: "Freya Lindqvist", src: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=160&h=160" },
+    mint: { alt: "Owen Baptiste", src: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=160&h=160" }
+  };
+  const profilePhoto = profilePhotos[color] || profilePhotos.violet;
   document.querySelectorAll(".avatar").forEach((avatar) => {
     avatar.replaceChildren();
     avatar.classList.remove("avatar-color-violet", "avatar-color-ocean", "avatar-color-sunset", "avatar-color-mint", "avatar-color-rose", "avatar-color-slate");
     avatar.classList.add(`avatar-color-${color}`);
+    const isHeaderAvatar = avatar.id === "headerAvatar" || avatar.id === "menuAvatar";
     const image = document.createElement("img");
-    image.className = "avatar-image";
-    image.src = avatarUrl;
-    image.alt = `${avatarSeed} avatarı`;
+    image.className = isHeaderAvatar ? "avatar-image avatar-photo" : "avatar-image";
+    image.src = isHeaderAvatar ? profilePhoto.src : avatarUrl;
+    image.alt = isHeaderAvatar ? profilePhoto.alt : `${avatarSeed} avatarı`;
     image.addEventListener("error", () => {
       image.remove();
       avatar.textContent = initials;
@@ -1150,6 +1200,24 @@ function showSettingsPage(page = settingsPageForPath(window.location.pathname)) 
   });
   const titles = { account: "Hesap", profile: "Profil", courses: "Kurslar" };
   if ($("settingsPageTitle")) $("settingsPageTitle").textContent = titles[normalizedPage];
+  updateAppBreadcrumbs("settings");
+}
+
+function updateAppBreadcrumbs(section) {
+  const sectionLink = $("breadcrumbSectionLink");
+  const current = $("breadcrumbCurrent");
+  if (!sectionLink || !current) return;
+  const settingsTitles = { account: "Hesap", profile: "Profil", courses: "Kurslar" };
+  const configuration = section === "settings"
+    ? { label: "Ayarlar", href: "/settings/account", current: settingsTitles[settingsPageForPath(window.location.pathname)] || "Hesap" }
+    : section === "profile"
+      ? { label: "Hesap", href: "/profil", current: "Profil" }
+      : section === "admin"
+        ? { label: "Yönetim", href: "/admin", current: "Panel" }
+        : { label: "Öğren", href: "/ogren", current: "Pratik" };
+  sectionLink.textContent = configuration.label;
+  sectionLink.href = configuration.href;
+  current.textContent = configuration.current;
 }
 
 function showSection(section, updateUrl = true) {
@@ -1188,6 +1256,7 @@ function showSection(section, updateUrl = true) {
   $("libraryTriggerBtn").hidden = !isLearn;
   const headerTitle = document.querySelector(".header-context strong");
   if (headerTitle) headerTitle.textContent = isProfile ? "Profil" : isAdmin ? "Admin" : isSettings ? "Ayarlar" : "Öğren";
+  updateAppBreadcrumbs(section);
 
   if (isProfile) {
     document.title = "subscript. — Profil";
@@ -1306,11 +1375,10 @@ function setupNavigation() {
 
   updateProfileUI();
   applyTheme(localStorage.getItem("subscript_theme") || "light");
-  document.querySelectorAll('input[name="theme"]').forEach((input) => {
-    input.addEventListener("change", () => {
-      localStorage.setItem("subscript_theme", input.value);
-      applyTheme(input.value);
-    });
+  $("themeToggle")?.addEventListener("change", (event) => {
+    const theme = event.currentTarget.checked ? "dark" : "light";
+    localStorage.setItem("subscript_theme", theme);
+    applyTheme(theme);
   });
   $("headerProfileButton").addEventListener("click", () => {
     if (!authToken || !authUser) {
@@ -1729,6 +1797,7 @@ async function openLibraryModal() {
     showAppNotice("Klip kitaplığı yüklenemedi. Lütfen tekrar dene.");
   }
 
+  libraryPage = 1;
   renderLibraryGrid();
   modal.classList.add("open");
 }
@@ -1740,6 +1809,7 @@ function closeLibraryModal() {
 
 function renderLibraryGrid() {
   const grid = $("libraryGrid");
+  const pagination = $("libraryPagination");
   if (!grid) return;
 
   const normalizedQuery = libraryQuery.toLowerCase().trim();
@@ -1756,10 +1826,15 @@ function renderLibraryGrid() {
       ? "Henüz kayıtlı klip bulunmuyor."
       : "Bu filtrelerle eşleşen klip bulunamadı.";
     grid.innerHTML = `<p style="color:var(--muted);grid-column:1/-1;padding:20px;text-align:center">${emptyMessage}</p>`;
+    if (pagination) pagination.hidden = true;
     return;
   }
 
-  grid.innerHTML = filteredCatalog
+  const totalPages = Math.ceil(filteredCatalog.length / LIBRARY_PAGE_SIZE);
+  libraryPage = Math.min(Math.max(1, libraryPage), totalPages);
+  const pageItems = filteredCatalog.slice((libraryPage - 1) * LIBRARY_PAGE_SIZE, libraryPage * LIBRARY_PAGE_SIZE);
+
+  grid.innerHTML = pageItems
     .map((item) => {
       const isCurrent = item.id === currentDataFile;
       const thumbUrl = `https://img.youtube.com/vi/${item.youtubeId}/mqdefault.jpg`;
@@ -1797,6 +1872,37 @@ function renderLibraryGrid() {
       }
     });
   });
+
+  renderLibraryPagination(totalPages);
+}
+
+function renderLibraryPagination(totalPages) {
+  const pagination = $("libraryPagination");
+  if (!pagination) return;
+  if (totalPages <= 1) {
+    pagination.hidden = true;
+    pagination.replaceChildren();
+    return;
+  }
+  const leftArrow = `<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>`;
+  const rightArrow = `<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>`;
+  pagination.hidden = false;
+  pagination.innerHTML = `<ul>
+    <li><button type="button" data-library-page="${libraryPage - 1}" aria-label="Önceki sayfa" ${libraryPage === 1 ? "disabled" : ""}>${leftArrow}</button></li>
+    ${Array.from({ length: totalPages }, (_, index) => {
+      const page = index + 1;
+      return `<li${page === libraryPage ? ' aria-current="page"' : ""}><button type="button" data-library-page="${page}" ${page === libraryPage ? 'aria-current="page"' : ""}>${page}</button></li>`;
+    }).join("")}
+    <li><button type="button" data-library-page="${libraryPage + 1}" aria-label="Sonraki sayfa" ${libraryPage === totalPages ? "disabled" : ""}>${rightArrow}</button></li>
+  </ul>`;
+  pagination.querySelectorAll("button[data-library-page]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.disabled) return;
+      libraryPage = Number(button.dataset.libraryPage);
+      renderLibraryGrid();
+      $("libraryGrid")?.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
 }
 
 async function switchClip(dataFile) {
@@ -1814,7 +1920,12 @@ async function switchClip(dataFile) {
   firstTrySuccessCount = 0;
   updateStreakUI();
 
-  await loadClip(dataFile);
+  setAppLoading(true, "Klip yükleniyor…");
+  try {
+    await loadClip(dataFile);
+  } finally {
+    setAppLoading(false);
+  }
 }
 
 // ─── Data Loading ─────────────────────────────────────────────────────────────
@@ -1911,12 +2022,14 @@ async function init() {
   if ($("librarySearch")) {
     $("librarySearch").addEventListener("input", (event) => {
       libraryQuery = event.target.value;
+      libraryPage = 1;
       renderLibraryGrid();
     });
   }
   if ($("libraryLevelFilter")) {
     $("libraryLevelFilter").addEventListener("change", (event) => {
       libraryLevel = event.target.value;
+      libraryPage = 1;
       renderLibraryGrid();
     });
   }
@@ -1963,6 +2076,8 @@ function setupCinematicOnboarding() {
       const num = Number(item.dataset.stepIndicator);
       item.classList.toggle("active", num === stepNum);
     });
+    const progress = $("cinematicStepProgress");
+    if (progress) progress.style.width = `${((stepNum - 1) / 2) * 100}%`;
 
     if (stepNum === 2 && favInput) {
       window.setTimeout(() => favInput.focus(), 120);
@@ -2190,7 +2305,9 @@ function initYouTube(videoId) {
 }
 
 // ─── Boot ─────────────────────────────────────────────────────────────────────
-init().catch((err) => {
-  console.error(err);
-  document.body.innerHTML = `<p style="padding:2rem;color:red">${err.message}</p>`;
-});
+init()
+  .catch((err) => {
+    console.error(err);
+    document.body.innerHTML = `<p style="padding:2rem;color:red">${err.message}</p>`;
+  })
+  .finally(() => setAppLoading(false));
