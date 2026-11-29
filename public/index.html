@@ -293,6 +293,12 @@
               <div class="settings-card-heading compact"><div><p class="eyebrow">ABONELİK</p><h2>Planın</h2></div><span id="settingsPlanBadge" class="settings-plan-badge">FREE</span></div>
               <p class="settings-muted">Pro plana geçerek sınırsız film/dizi sahnesi ve yapay zeka ipuçlarına eriş.</p>
               <button type="button" id="upgradePlanBtn" class="settings-upgrade-button">Pro plana yükselt</button>
+              <div class="settings-divider"></div>
+              <div class="settings-card-heading compact"><div><p class="eyebrow">VERİ VE GÜVENLİK</p><h2>Hesabın</h2></div></div>
+              <p class="settings-muted" id="verificationStatus">E-posta doğrulama durumu yükleniyor…</p>
+              <button type="button" id="resendVerificationBtn" class="settings-secondary-button">Doğrulama e-postasını yeniden gönder</button>
+              <button type="button" id="exportDataBtn" class="settings-secondary-button">Verilerimi dışa aktar</button>
+              <button type="button" id="deleteAccountBtn" class="settings-danger-button">Hesabımı sil</button>
             </div>
           </section>
 
@@ -309,6 +315,27 @@
                 <p class="settings-muted">E-posta değişince yeni adresini doğrulaman gerekir.</p>
                 <button type="submit" class="settings-primary-button">Profil bilgilerini kaydet</button>
               </form>
+              <div class="settings-divider"></div>
+              <div class="profile-avatar-builder">
+                <div class="profile-avatar-builder-heading">
+                  <div><p class="eyebrow">PROFİL AVATARI</p><h2>Avatarını oluştur</h2></div>
+                  <span class="profile-section-icon">✦</span>
+                </div>
+                <div class="avatar-studio">
+                  <div class="avatar-studio-preview"><span class="avatar avatar-generator-preview" id="avatarGeneratorPreview">S</span></div>
+                  <div class="avatar-studio-controls">
+                    <div class="avatar-studio-tabs" role="tablist">
+                      <button type="button" class="avatar-tab active" data-avatar-tab="skin">Ten</button><button type="button" class="avatar-tab" data-avatar-tab="body">Vücut</button><button type="button" class="avatar-tab" data-avatar-tab="hair">Saç</button><button type="button" class="avatar-tab" data-avatar-tab="face">Yüz</button>
+                    </div>
+                    <div class="avatar-option-panel active" data-avatar-panel="skin"><p>Ten rengi</p><div class="avatar-swatch-grid"><button data-avatar-color="violet" class="avatar-swatch violet"></button><button data-avatar-color="sunset" class="avatar-swatch sunset"></button><button data-avatar-color="mint" class="avatar-swatch mint"></button><button data-avatar-color="ocean" class="avatar-swatch ocean"></button></div></div>
+                    <div class="avatar-option-panel" data-avatar-panel="body"><p>Karakter tipi</p><div class="dicebear-style-grid"><button type="button" class="dicebear-style-option" data-avatar-style="adventurer">Klasik</button><button type="button" class="dicebear-style-option" data-avatar-style="lorelei">Yumuşak</button><button type="button" class="dicebear-style-option" data-avatar-style="notionists">Modern</button></div></div>
+                    <div class="avatar-option-panel" data-avatar-panel="hair"><p>Saç stili</p><div class="dicebear-style-grid"><button type="button" class="dicebear-style-option" data-avatar-style="fun-emoji">Kısa</button><button type="button" class="dicebear-style-option" data-avatar-style="pixel-art">Uzun</button><button type="button" class="dicebear-style-option" data-avatar-style="bottts">Fütüristik</button></div></div>
+                    <div class="avatar-option-panel" data-avatar-panel="face"><p>Yüz ifadesi</p><label for="avatarSeedInput">Karakter adı</label><div class="dicebear-seed-row"><input id="avatarSeedInput" type="text" maxlength="64" placeholder="Örn. Emre" /><button type="button" class="dicebear-random-button" id="randomAvatarSeed">↻</button></div></div>
+                    <button type="button" class="settings-primary-button" id="saveAvatarButton">Avatarı kaydet</button>
+                    <p class="settings-message" id="avatarSaveMessage" role="status"></p>
+                    <p class="dicebear-attribution">subscript için tasarlanmış özgün avatarlar</p>
+                </div>
+              </div>
               <div class="settings-divider"></div>
               <form id="updatePasswordForm" class="settings-form">
                 <label for="settingsCurrentPass">Şifre değiştir</label>
@@ -351,7 +378,7 @@
     </section>
     <main class="app-shell">
       <aside class="side-nav" id="sideNav">
-        <a class="side-brand" href="#">subscript</a>
+        <a class="side-brand" href="/">subscript</a>
         <nav class="side-nav-links" aria-label="Ana menü">
           <button class="side-nav-item active" type="button" data-section="learn">
             <span class="button_top">Öğren</span>
@@ -433,15 +460,6 @@
         </div>
       </header>
 
-      <section class="lesson-head">
-        <div>
-          <div class="title-with-switch">
-            <h1 id="clipTitle">Yükleniyor…</h1>
-            <button type="button" class="change-clip-link" id="changeClipLink">Değiştir ▾</button>
-          </div>
-        </div>
-      </section>
-
       <section class="profile-view" id="profileView" hidden>
         <div class="profile-view-grid">
           <div class="profile-main-column">
@@ -458,36 +476,6 @@
                 <span><strong id="profileClipCount">5</strong> Klip</span>
                 <span><strong id="profileCompletedCount">0</strong> Tamamlanan</span>
                 <span id="profilePageLevel">Seviye seçilmedi</span>
-              </div>
-              <div class="profile-avatar-builder">
-                <div class="profile-avatar-builder-heading">
-                  <div><p class="eyebrow">PROFİL AVATARI</p><h2>Avatarını oluştur</h2></div>
-                  <span class="profile-section-icon">✦</span>
-                </div>
-                <div class="dicebear-generator">
-                  <div class="dicebear-preview-wrap">
-                    <span class="avatar avatar-generator-preview" id="avatarGeneratorPreview">S</span>
-                    <span class="dicebear-preview-label">Önizleme</span>
-                  </div>
-                  <div class="dicebear-controls">
-                    <label for="avatarSeedInput">Avatar adı veya seed</label>
-                    <div class="dicebear-seed-row">
-                      <input id="avatarSeedInput" type="text" maxlength="64" placeholder="Örn. Emre" />
-                      <button type="button" class="dicebear-random-button" id="randomAvatarSeed" aria-label="Rastgele avatar üret">↻</button>
-                    </div>
-                    <div class="dicebear-style-grid" id="dicebearStyleOptions" role="group" aria-label="Avatar stili">
-                      <button type="button" class="dicebear-style-option" data-avatar-style="lorelei">Lorelei</button>
-                      <button type="button" class="dicebear-style-option" data-avatar-style="adventurer">Adventurer</button>
-                      <button type="button" class="dicebear-style-option" data-avatar-style="bottts">Bottts</button>
-                      <button type="button" class="dicebear-style-option" data-avatar-style="fun-emoji">Fun emoji</button>
-                      <button type="button" class="dicebear-style-option" data-avatar-style="notionists">Notionists</button>
-                      <button type="button" class="dicebear-style-option" data-avatar-style="pixel-art">Pixel art</button>
-                    </div>
-                    <button type="button" class="settings-primary-button" id="saveAvatarButton">Avatarı kaydet</button>
-                    <p class="settings-message" id="avatarSaveMessage" role="status"></p>
-                    <a class="dicebear-attribution" href="https://www.dicebear.com/" target="_blank" rel="noreferrer">Avatarlar DiceBear ile oluşturulur ↗</a>
-                  </div>
-                </div>
               </div>
             </section>
 
@@ -507,18 +495,37 @@
               </div>
             </section>
 
+            <section class="profile-section-card weekly-goal-card" aria-labelledby="weeklyGoalTitle">
+              <div class="profile-section-heading">
+                <div><p class="eyebrow">BU HAFTA</p><h2 id="weeklyGoalTitle">Kısa pratik hedefin</h2></div>
+                <span class="weekly-goal-count" id="weeklyGoalCount">0 / 3 gün</span>
+              </div>
+              <p class="weekly-goal-copy" id="weeklyGoalCopy">Bu hafta 3 farklı günde birer parça tamamla.</p>
+              <div class="weekly-goal-track" aria-hidden="true"><div class="weekly-goal-fill" id="weeklyGoalFill"></div></div>
+              <p class="weekly-goal-note" id="weeklyGoalNote">Küçük, sürdürülebilir hedefler için tasarlandı.</p>
+            </section>
+
+            <section class="profile-section-card review-queue-card" id="reviewQueueCard" hidden>
+              <div class="profile-section-heading">
+                <div><p class="eyebrow">TEKRAR KUYRUĞU</p><h2>Takıldığın kelimeler</h2></div>
+                <span class="profile-section-link" id="reviewQueueCount">0 ÖĞE</span>
+              </div>
+              <p class="review-queue-copy">Yanlış yaptığın parçaları kısa bir turla yeniden dene.</p>
+              <div class="review-queue-list" id="reviewQueueList"></div>
+            </section>
+
             <section class="profile-section-card">
               <div class="profile-section-heading">
                 <div>
                   <p class="eyebrow">HEDEFLER</p>
                   <h2>Başarılar</h2>
                 </div>
-                <span class="profile-section-link">Yakında</span>
+                <span class="profile-section-link">CANLI</span>
               </div>
               <div class="profile-achievement-list">
-                <div class="profile-achievement"><span class="achievement-badge">🎧</span><div><strong>İlk dinleme</strong><small>Bir klibi tamamla</small></div><span class="achievement-status">Başla</span></div>
-                <div class="profile-achievement"><span class="achievement-badge">⚡</span><div><strong>Kelime avcısı</strong><small>10 doğru cevap ver</small></div><span class="achievement-status">0 / 10</span></div>
-                <div class="profile-achievement"><span class="achievement-badge">🏆</span><div><strong>Düzenli öğrenci</strong><small>3 gün üst üste pratik yap</small></div><span class="achievement-status">0 / 3</span></div>
+                <div class="profile-achievement" id="achievementFirst"><span class="achievement-badge">🎧</span><div><strong>İlk dinleme</strong><small>Bir parçayı tamamla</small></div><span class="achievement-status" id="achievementFirstStatus">Başla</span></div>
+                <div class="profile-achievement" id="achievementHunter"><span class="achievement-badge">⚡</span><div><strong>Kelime avcısı</strong><small>10 parçayı tamamla</small></div><span class="achievement-status" id="achievementHunterStatus">0 / 10</span></div>
+                <div class="profile-achievement" id="achievementRegular"><span class="achievement-badge">🏆</span><div><strong>Düzenli öğrenci</strong><small>3 gün üst üste pratik yap</small></div><span class="achievement-status" id="achievementRegularStatus">0 / 3</span></div>
               </div>
             </section>
           </div>
@@ -557,6 +564,12 @@
       <!-- Ana 2 Sütunlu Grid: Sol (Video + Egzersiz), Sağ (Klip Akışı) -->
       <div class="main-layout" id="mainLayout">
         <section class="practice-column">
+          <section class="lesson-head" aria-label="Seçili klip">
+            <div class="title-with-switch">
+              <h1 id="clipTitle">Yükleniyor…</h1>
+              <button type="button" class="change-clip-link" id="changeClipLink">Değiştir ▾</button>
+            </div>
+          </section>
           <div class="video-card">
             <div class="video-stage" id="videoStage">
               <div id="youtubePlayer"></div>
@@ -687,6 +700,13 @@
               <span class="stat-lbl">PARÇA</span>
             </div>
           </div>
+          <section class="next-recommendation" id="nextRecommendation" hidden>
+            <span class="next-recommendation-label" id="nextRecommendationReason">SIRADAKİ KLİP</span>
+            <strong id="nextRecommendationTitle">Yeni bir klip</strong>
+            <small id="nextRecommendationMeta"></small>
+            <button type="button" id="nextRecommendationBtn">Bu kliple devam et <span>→</span></button>
+          </section>
+          <button type="button" class="share-progress-btn" id="shareProgressBtn">İlerlemeni paylaş</button>
           <button type="button" class="restart-modal-btn" id="restartModalBtn">Tekrar Çalış</button>
         </div>
       </div>
@@ -694,5 +714,6 @@
       </div>
     </main>
     <script src="/app.js"></script>
+    <script src="/agentation.js"></script>
   </body>
 </html>

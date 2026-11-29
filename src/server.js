@@ -11,7 +11,7 @@ import { spawn } from "node:child_process";
 
 // .env dosyasını oku ve process.env'e yükle (sadece set olmayan key'ler için)
 (function loadEnv() {
-  const root = fileURLToPath(new URL(".", import.meta.url));
+  const root = fileURLToPath(new URL("..", import.meta.url));
   const envPath = join(root, ".env");
   if (!existsSync(envPath)) return;
   try {
@@ -42,7 +42,9 @@ if (process.env.DATABASE_URL) {
   );
 }
 
-const root = fileURLToPath(new URL(".", import.meta.url));
+const root = fileURLToPath(new URL("..", import.meta.url));
+const publicDir = join(root, "public");
+const contentDir = join(root, "content");
 const port = Number(process.env.PORT || 8080);
 const adminEmail = (process.env.ADMIN_EMAIL || "admin@hotmail.com").toLowerCase();
 const allowedLevels = new Set(["A1", "A2", "B1", "B2", "C1"]);
@@ -124,6 +126,18 @@ database.exec(`
     clip_id TEXT NOT NULL,
     PRIMARY KEY (user_id, usage_date, clip_id)
   );
+
+  CREATE TABLE IF NOT EXISTS user_review_items (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    clip_id TEXT NOT NULL,
+    group_index INTEGER NOT NULL,
+    word TEXT NOT NULL,
+    wrong_count INTEGER NOT NULL DEFAULT 1,
+    last_wrong_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, clip_id, group_index, word)
+  );
+  CREATE INDEX IF NOT EXISTS user_review_items_user_idx
+    ON user_review_items (user_id, last_wrong_at DESC);
 `);
 
 // users tablosuna email_verified, verified_at, plan, daily_clips_used sütunlarını ekle (zaten varsa yoksay)
@@ -461,7 +475,7 @@ function findUserByName(name) {
 }
 
 function catalog() {
-  return json(join(root, "clips.json"));
+  return json(join(contentDir, "clips.json"));
 }
 function validateClipMetadata(body) {
   const id = String(body.id || "").trim();
@@ -473,8 +487,8 @@ function validateClipMetadata(body) {
   if (!title || title.length > 120) return "Klip başlığı 1-120 karakter arasında olmalı.";
   if (!allowedLevels.has(level)) return "Geçersiz seviye.";
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(youtubeId)) return "Geçersiz YouTube video kimliği.";
-  const file = resolve(root, dataFile);
-  if (relative(root, file).startsWith("..") || !dataFile.endsWith(".json")) return "Geçersiz klip veri dosyası.";
+  const file = resolve(contentDir, dataFile);
+  if (relative(contentDir, file).startsWith("..") || !dataFile.endsWith(".json")) return "Geçersiz klip veri dosyası.";
   if (!existsSync(file)) return "Klip veri dosyası bulunamadı.";
   try {
     const data = json(file);
@@ -621,8 +635,8 @@ async function api(req, res, url) {
     const id   = decodeURIComponent(url.pathname.slice("/api/clips/".length));
     const item = catalog().find((clip) => clip.id === id);
     if (!item) return send(res, 404, { error: "Klip bulunamadı." });
-    const file = resolve(root, item.dataFile);
-    if (relative(root, file).startsWith("..")) return send(res, 400, { error: "Geçersiz klip yolu." });
+    const file = resolve(contentDir, item.dataFile);
+    if (relative(contentDir, file).startsWith("..")) return send(res, 400, { error: "Geçersiz klip yolu." });
     return send(res, 200, json(file));
   }
 
@@ -632,6 +646,35 @@ async function api(req, res, url) {
     return user
       ? send(res, 200, { user: publicUser(user) })
       : send(res, 401, { error: "Oturum bulunamadı." });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/auth/resend-verification") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    if (user.email_verified) return send(res, 400, { error: "E-posta zaten doğrulanmış." });
+    if (!checkRateLimit(`verify-email:${user.id}:${ip}`, 3, 60 * 60_000)) return send(res, 429, { error: "Doğrulama e-postası sınırına ulaştın." });
+    const verifyToken = makeToken();
+    database.prepare("INSERT INTO email_verifications (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+      .run(tokenHash(verifyToken), user.id, hourExpiry(), now());
+    await sendEmail({ to: user.email, subject: "subscript. — E-posta adresini doğrula", html: `<p>Merhaba ${escapeHtml(user.display_name || user.name)},</p><a href="${appUrl}/api/auth/verify-email?token=${verifyToken}">E-postayı doğrula</a>` });
+    return send(res, 200, { success: true });
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/profile/export") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    const progress = database.prepare("SELECT clip_id, group_index, completed, first_try, attempts, updated_at FROM user_progress WHERE user_id = ? ORDER BY updated_at DESC").all(user.id);
+    return send(res, 200, { exportedAt: now(), profile: publicUser(user), progress });
+  }
+
+  if (req.method === "DELETE" && url.pathname === "/api/profile") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    const password = String((await readBody(req)).password || "");
+    const fullUser = database.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id);
+    if (!fullUser || !validPassword(password, fullUser.password_hash)) return send(res, 400, { error: "Şifre hatalı." });
+    database.prepare("DELETE FROM users WHERE id = ?").run(user.id);
+    return send(res, 204, {}, clearAuthCookieHeader());
   }
 
   // ── DELETE /api/auth/session ───────────────────────────────────────────────
@@ -824,8 +867,8 @@ async function api(req, res, url) {
     if (!Number.isInteger(attempts) || attempts < 1 || attempts > 100) {
       return send(res, 400, { error: "Geçersiz deneme sayısı." });
     }
-    const clipFile = resolve(root, clip.dataFile);
-    if (relative(root, clipFile).startsWith("..") || !existsSync(clipFile)) {
+    const clipFile = resolve(contentDir, clip.dataFile);
+    if (relative(contentDir, clipFile).startsWith("..") || !existsSync(clipFile)) {
       return send(res, 400, { error: "Klip verisi bulunamadı." });
     }
     const clipData = json(clipFile);
@@ -920,6 +963,13 @@ async function api(req, res, url) {
         .filter((r) => r.completed)
         .map((r) => applicationDate(new Date(r.updated_at)))
     );
+    const todayKey = applicationDate();
+    const [year, month, day] = todayKey.split("-").map(Number);
+    const utcToday = new Date(Date.UTC(year, month - 1, day));
+    utcToday.setUTCDate(utcToday.getUTCDate() - ((utcToday.getUTCDay() + 6) % 7));
+    const weekStart = utcToday.toISOString().slice(0, 10);
+    const weeklyActiveDays = [...daySet].filter((date) => date >= weekStart && date <= todayKey).length;
+    const weeklyGoal = 3;
     const today    = new Date();
     let checkDate  = new Date(today);
     while (daySet.has(applicationDate(checkDate))) {
@@ -940,6 +990,8 @@ async function api(req, res, url) {
       totalMinutes,
       currentStreak,
       totalPoints,
+      weeklyActiveDays,
+      weeklyGoal,
       lastProgress: lastProgress
         ? {
             clipId: lastProgress.clip_id,
@@ -948,6 +1000,73 @@ async function api(req, res, url) {
             updatedAt: lastProgress.updated_at
           }
         : null
+    });
+  }
+
+  // ── Review queue: yalnızca kullanıcının yanlış yaptığı boşluklar ──────────
+  if (req.method === "GET" && url.pathname === "/api/review-items") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    const items = database.prepare(`
+      SELECT clip_id, group_index, word, wrong_count, last_wrong_at
+      FROM user_review_items WHERE user_id = ?
+      ORDER BY last_wrong_at DESC LIMIT 8
+    `).all(user.id).map((item) => ({
+      ...item,
+      clipTitle: catalog().find((clip) => clip.id === item.clip_id)?.title || item.clip_id
+    }));
+    return send(res, 200, { items });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/review-items") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    if (!checkRateLimit(`review-items:${user.id}:${ip}`, 30, 60_000)) return send(res, 429, { error: "Çok fazla tekrar isteği. Lütfen biraz bekle." });
+    const body = await readBody(req);
+    const clipId = String(body.clipId || "").trim();
+    const groupIndex = Number(body.groupIndex);
+    const clip = catalog().find((item) => item.id === clipId);
+    const words = [...new Set((Array.isArray(body.words) ? body.words : [])
+      .map((word) => String(word || "").toLowerCase().replace(/[^a-z']/g, "").trim())
+      .filter((word) => word.length > 0 && word.length <= 40))].slice(0, 12);
+    if (!clip || !Number.isInteger(groupIndex) || groupIndex < 0 || !words.length) return send(res, 400, { error: "Geçerli tekrar verisi gerekli." });
+    const clipData = json(resolve(contentDir, clip.dataFile));
+    if (!Array.isArray(clipData.groups) || groupIndex >= clipData.groups.length) return send(res, 400, { error: "Geçersiz parça numarası." });
+    const upsert = database.prepare(`
+      INSERT INTO user_review_items (user_id, clip_id, group_index, word, wrong_count, last_wrong_at)
+      VALUES (?, ?, ?, ?, 1, ?)
+      ON CONFLICT(user_id, clip_id, group_index, word)
+      DO UPDATE SET wrong_count = wrong_count + 1, last_wrong_at = excluded.last_wrong_at
+    `);
+    for (const word of words) upsert.run(user.id, clipId, groupIndex, word, now());
+    return send(res, 200, { success: true, saved: words.length });
+  }
+
+  if (req.method === "DELETE" && url.pathname === "/api/review-items") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    const body = await readBody(req);
+    const clipId = String(body.clipId || "").trim();
+    const groupIndex = Number(body.groupIndex);
+    if (!catalog().some((item) => item.id === clipId) || !Number.isInteger(groupIndex) || groupIndex < 0) return send(res, 400, { error: "Geçerli tekrar öğesi gerekli." });
+    database.prepare("DELETE FROM user_review_items WHERE user_id = ? AND clip_id = ? AND group_index = ?")
+      .run(user.id, clipId, groupIndex);
+    return send(res, 200, { success: true });
+  }
+
+  // ── Sonraki klip: seviyeye uygun, başlanmamış içerik öncelikli ───────────
+  if (req.method === "GET" && url.pathname === "/api/recommendations/next") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    const exclude = String(url.searchParams.get("exclude") || "");
+    const started = new Set(database.prepare("SELECT DISTINCT clip_id FROM user_progress WHERE user_id = ? AND completed = 1").all(user.id).map((row) => row.clip_id));
+    const available = catalog().filter((clip) => clip.id !== exclude);
+    const matchingLevel = available.filter((clip) => clip.level === user.level);
+    const pool = matchingLevel.length ? matchingLevel : available;
+    const recommendation = pool.find((clip) => !started.has(clip.id)) || pool[0] || null;
+    return send(res, 200, {
+      recommendation,
+      reason: recommendation && recommendation.level === user.level ? "Seviyene uygun yeni bir klip" : "Sıradaki dinleme önerin"
     });
   }
 
@@ -1017,7 +1136,7 @@ async function api(req, res, url) {
       youtubeId: String(body.youtubeId).trim(),
       dataFile:  String(body.dataFile).trim()
     };
-    writeAtomic(join(root, "clips.json"), JSON.stringify([...clips, item], null, 2) + "\n");
+    writeAtomic(join(contentDir, "clips.json"), JSON.stringify([...clips, item], null, 2) + "\n");
     return send(res, 201, { clip: item });
   }
 
@@ -1033,7 +1152,7 @@ async function api(req, res, url) {
     if (clips.length === filtered.length) {
       return send(res, 404, { error: "Klip bulunamadı." });
     }
-    writeAtomic(join(root, "clips.json"), JSON.stringify(filtered, null, 2) + "\n");
+    writeAtomic(join(contentDir, "clips.json"), JSON.stringify(filtered, null, 2) + "\n");
     return send(res, 200, { success: true, remaining: filtered.length });
   }
 
@@ -1048,8 +1167,8 @@ async function api(req, res, url) {
     const item = clips.find((clip) => clip.id === id);
     if (!item) return send(res, 404, { error: "Klip bulunamadı." });
 
-    const file = resolve(root, item.dataFile);
-    if (relative(root, file).startsWith("..")) return send(res, 400, { error: "Geçersiz dosya yolu." });
+    const file = resolve(contentDir, item.dataFile);
+    if (relative(contentDir, file).startsWith("..")) return send(res, 400, { error: "Geçersiz dosya yolu." });
     if (!existsSync(file)) return send(res, 404, { error: "Klip veri dosyası bulunamadı." });
 
     const body = await readBody(req);
@@ -1075,7 +1194,7 @@ async function api(req, res, url) {
         clips[catIdx].groupCount = body.groups.length;
         if (body.title) clips[catIdx].title = String(body.title);
         if (body.level) clips[catIdx].level = String(body.level).toUpperCase();
-        writeAtomic(join(root, "clips.json"), JSON.stringify(clips, null, 2) + "\n");
+        writeAtomic(join(contentDir, "clips.json"), JSON.stringify(clips, null, 2) + "\n");
       }
 
       // TXT transkriptini de güncelle
@@ -1359,7 +1478,7 @@ async function api(req, res, url) {
 
     // Arka planda Python transcribe.py motorunu başlat
     const pythonCmd = process.env.PYTHON || "python";
-    const py = spawn(pythonCmd, ["transcribe.py", "--url", urlParam, "--title", title], {
+    const py = spawn(pythonCmd, ["scripts/transcribe.py", "--url", urlParam, "--title", title], {
       cwd: root
     });
 
@@ -1383,7 +1502,7 @@ async function api(req, res, url) {
           const item = clips.find((c) => c.id === slug);
           if (item) {
             item.level = level;
-            writeAtomic(join(root, "clips.json"), JSON.stringify(clips, null, 2) + "\n");
+            writeAtomic(join(contentDir, "clips.json"), JSON.stringify(clips, null, 2) + "\n");
           }
         } catch {}
       } else {
@@ -1482,8 +1601,8 @@ function staticFile(req, res, url) {
 
   // Statik dosya varlıkları (.js, .css, .json, .png, .jpg, .svg, .ico, fontlar vb.)
   if (ext && ext !== ".html") {
-    const file = resolve(root, "." + normalize(pathname));
-    if (relative(root, file).startsWith("..")) return send(res, 403, { error: "Forbidden" });
+    const file = resolve(publicDir, "." + normalize(pathname));
+    if (relative(publicDir, file).startsWith("..")) return send(res, 403, { error: "Forbidden" });
     if (!existsSync(file)) return send(res, 404, { error: "Dosya bulunamadı." });
 
     const types = {
@@ -1507,7 +1626,7 @@ function staticFile(req, res, url) {
   // ── Sayfa Rotaları (HTML) & Authentication / Authorization ─────────────────
   // 1. Ana sayfa ("/") - Misafir ve oturum açmış tüm kullanıcılar için landing page
   if (pathname === "/" || pathname === "/landing.html") {
-    const file = resolve(root, "./landing.html");
+    const file = resolve(publicDir, "./landing.html");
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     return res.end(readFileSync(file));
   }
@@ -1527,14 +1646,14 @@ function staticFile(req, res, url) {
       return res.end();
     }
     if (pathname === "/admin.html") {
-      const adminFile = resolve(root, "./admin.html");
+      const adminFile = resolve(publicDir, "./admin.html");
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(readFileSync(adminFile));
     }
   }
 
   // Oturum açmış ve yetkili kullanıcılar için ana uygulama arayüzü sunulur
-  const file = resolve(root, "./index.html");
+  const file = resolve(publicDir, "./index.html");
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   return res.end(readFileSync(file));
 }

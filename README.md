@@ -48,6 +48,19 @@ Geliştirme sırasında aynı sunucuyu doğrudan şu komutla da çalıştırabil
 npm run dev
 ```
 
+### Agentation ile arayüz geri bildirimi
+
+Agentation sadece geliştirme amaçlıdır ve masaüstü tarayıcıda çalışır. `npm start`
+veya `npm run dev` komutu araç çubuğunu otomatik olarak derler. Ardından yerel
+uygulamayı aç (`http://localhost:8080`); sağ alttaki Agentation düğmesinden aracı
+etkinleştir, incelemek istediğin öğeye tıkla, notunu yaz ve **Copy** ile oluşan
+metni kod ajanına gönder.
+
+Araç çubuğunu geçici olarak kapatmak için URL'ye `?agentation=0` ekle. Localhost
+dışında araç çubuğu kapalıdır; geçici olarak açmak için `?agentation=1` eklenebilir.
+Bu yöntem geri bildirimi sadece tarayıcıda tutar; varsayılan olarak herhangi bir
+servise göndermez.
+
 ### Testleri çalıştırma
 
 ```powershell
@@ -111,33 +124,24 @@ pip install -r requirements.txt
 Toplu işleme:
 
 ```powershell
-python batch_transcribe.py
+python scripts/batch_transcribe.py
 ```
 
 Tek video işleme:
 
 ```powershell
-python transcribe.py --url "https://www.youtube.com/watch?v=VIDEO_ID" --title "Film Adı"
+python scripts/transcribe.py --url "https://www.youtube.com/watch?v=VIDEO_ID" --title "Film Adı"
 ```
 
 ## Proje yapısı
 
 ```text
 subscript/
-├── landing.html       # Landing sayfası
-├── landing.css        # Landing stilleri
-├── landing.js         # Landing ve auth modal davranışları
-├── index.html         # Öğrenme, profil ve ayarlar arayüzü
-├── style.css          # Uygulama stilleri ve tema sistemi
-├── admin.html         # Yönetim paneli
-├── analysis.html      # Analiz ekranı
-├── app.js             # Uygulama etkileşimleri ve API istemcisi
-├── server.js          # HTTP sunucusu, route'lar ve API
-├── clips.json         # Klip kataloğu
-├── clips/             # Klip veri dosyaları
+├── public/            # HTML, CSS ve tarayıcı JavaScript'i
+├── src/server.js      # HTTP sunucusu, route'lar ve API
+├── content/           # Klip kataloğu ve transkript veri dosyaları
 ├── data/              # Yerel veriler ve SQLite veritabanı
-├── transcribe.py      # Tekil transkripsiyon
-├── batch_transcribe.py # Toplu transkripsiyon
+├── scripts/           # Transkripsiyon ve içerik üretim araçları
 ├── requirements.txt   # Python bağımlılıkları
 └── test/              # Node.js testleri
 ```

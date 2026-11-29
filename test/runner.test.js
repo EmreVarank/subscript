@@ -17,7 +17,7 @@ let serverProcess = null;
 // Test ortamı başlatma
 test.before(async () => {
   await new Promise((resolve, reject) => {
-    serverProcess = spawn("node", ["server.js"], {
+    serverProcess = spawn("node", ["src/server.js"], {
       cwd: root,
       env: {
         ...process.env,
@@ -104,7 +104,7 @@ test("REGRESYON: Statik sayfalar ve SPA fallback doğru servis edilmeli", async 
   const envForbidden = await fetch(`${BASE_URL}/.env`);
   assert.equal(envForbidden.status, 403);
 
-  const adminSource = readFileSync(join(root, "admin.html"), "utf8");
+  const adminSource = readFileSync(join(root, "public", "admin.html"), "utf8");
   assert.doesNotMatch(adminSource, /localStorage\.getItem\("subscript_token"/);
 });
 

@@ -23,6 +23,8 @@ ENV/
 Thumbs.db
 .vscode/
 .idea/
+node_modules/
+public/agentation.js
 data/users.json
 data/*.sqlite
 

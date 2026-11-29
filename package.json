@@ -7,8 +7,15 @@
     "node": ">=22.5.0"
   },
   "scripts": {
-    "start": "node --watch server.js",
-    "dev": "node --watch server.js",
+    "build:agentation": "esbuild src/agentation.js --bundle --format=iife --platform=browser --outfile=public/agentation.js",
+    "start": "npm run build:agentation && node --watch src/server.js",
+    "dev": "npm run build:agentation && node --watch src/server.js",
     "test": "node --test test/runner.test.js"
+  },
+  "devDependencies": {
+    "agentation": "^3.1.2",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

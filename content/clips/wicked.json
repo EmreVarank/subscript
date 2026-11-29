@@ -1,0 +1,24 @@
+{
+  "url": "https://www.youtube.com/watch?v=ozv8ugNm0P0&list=RDqH4ryqWze6U&index=7",
+  "youtubeId": "ozv8ugNm0P0",
+  "title": "wicked",
+  "language": "en",
+  "durationSeconds": 1.62,
+  "sentencesPerGroup": 2,
+  "groups": [
+    {
+      "start": 0.24,
+      "end": 1.62,
+      "sentences": [
+        {
+          "start": 0.24,
+          "end": 1.62,
+          "text": "Thank you.",
+          "blankIndexes": [
+            0
+          ]
+        }
+      ]
+    }
+  ]
+}

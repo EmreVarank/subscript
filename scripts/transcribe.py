@@ -33,10 +33,10 @@ BLANK_STOP_WORDS = {
     "when", "who", "with", "you", "your",
 }
 
-# Directory layout: all output files live next to this script
-SCRIPT_DIR = Path(__file__).parent
-CLIPS_DIR = SCRIPT_DIR / "clips"
-CATALOG_PATH = SCRIPT_DIR / "clips.json"
+# Directory layout: generated content is kept outside executable scripts.
+CONTENT_DIR = Path(__file__).parent.parent / "content"
+CLIPS_DIR = CONTENT_DIR / "clips"
+CATALOG_PATH = CONTENT_DIR / "clips.json"
 
 
 # ─── YouTube helpers ──────────────────────────────────────────────────────────

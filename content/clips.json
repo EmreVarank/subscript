@@ -75,5 +75,16 @@
     "sentenceCount": 17,
     "dataFile": "clips/oz.json",
     "level": "B1"
+  },
+  {
+    "id": "wicked",
+    "url": "https://www.youtube.com/watch?v=ozv8ugNm0P0&list=RDqH4ryqWze6U&index=7",
+    "youtubeId": "ozv8ugNm0P0",
+    "title": "wicked",
+    "durationSeconds": 1.62,
+    "groupCount": 1,
+    "sentenceCount": 1,
+    "dataFile": "clips/wicked.json",
+    "level": "B1"
   }
 ]

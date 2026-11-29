@@ -9,6 +9,8 @@ const defaultClips = [
 
 let clips = [...defaultClips];
 const backdrop = document.getElementById("landingBackdrop");
+const previewImage = document.getElementById("heroPreviewImage");
+const previewMeta = document.getElementById("heroPreviewMeta");
 const clipGrid = document.getElementById("landingClipGrid");
 const count = document.getElementById("heroClipCount");
 let current = 0;
@@ -34,12 +36,16 @@ function showClip() {
   if (!backdrop || !clips.length) return;
   const clip = clips[current % clips.length];
   backdrop.style.backgroundImage = `url("https://img.youtube.com/vi/${clip.youtubeId}/maxresdefault.jpg")`;
+  if (previewImage) {
+    previewImage.src = `https://img.youtube.com/vi/${clip.youtubeId}/maxresdefault.jpg`;
+    previewImage.alt = `${clip.title} örnek klibi`;
+  }
+  if (previewMeta) previewMeta.textContent = `${clip.level || "B1"} · ${String(clip.title || "ÖRNEK KLİP").toUpperCase()}`;
   current += 1;
 }
 
 if (count) count.textContent = clips.length;
 showClip();
-window.setInterval(showClip, 2500);
 renderLibrary(clips);
 
 fetch("/api/clips")
@@ -48,6 +54,8 @@ fetch("/api/clips")
     if (data?.clips?.length) {
       clips = data.clips;
       if (count) count.textContent = clips.length;
+      current = 0;
+      showClip();
       renderLibrary(clips);
     }
   })
@@ -77,9 +85,77 @@ const landingGoogleBtn = document.getElementById("landingGoogleBtn");
 
 let authMode = "login"; // "login" | "register"
 
-if (landingLoginBtn) {
-  landingLoginBtn.addEventListener("click", () => openAuthModal("login"));
+let landingAuthenticated = false;
+
+const billingInputs = document.querySelectorAll('input[name="billingPeriod"]');
+const proPrice = document.getElementById("proPrice");
+const proPeriod = document.getElementById("proPeriod");
+const proBillingNote = document.getElementById("proBillingNote");
+const proCheckoutBtn = document.getElementById("proCheckoutBtn");
+
+function updateBillingPeriod(period) {
+  const yearly = period === "yearly";
+  if (proPrice) proPrice.textContent = yearly ? "799₺" : "99₺";
+  if (proPeriod) proPeriod.textContent = yearly ? "/ yıl" : "/ ay";
+  if (proBillingNote) proBillingNote.textContent = yearly
+    ? "Aylık ödemeye göre %33 tasarruf."
+    : "İstediğin zaman iptal edebilirsin.";
+  if (proCheckoutBtn) proCheckoutBtn.dataset.plan = yearly ? "pro_yearly" : "pro_monthly";
 }
+
+async function startCheckout(plan) {
+  if (!landingAuthenticated) {
+    sessionStorage.setItem("subscript_pending_checkout", plan);
+    openAuthModal("register");
+    return;
+  }
+  try {
+    if (proCheckoutBtn) {
+      proCheckoutBtn.disabled = true;
+      proCheckoutBtn.textContent = "Ödeme hazırlanıyor…";
+    }
+    const response = await fetch("/api/subscription/create-checkout-session", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ plan })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.url) throw new Error(data.error || "Ödeme oturumu oluşturulamadı.");
+    window.location.href = data.url;
+  } catch (error) {
+    window.alert(error.message || "Ödeme şu anda başlatılamıyor.");
+    if (proCheckoutBtn) proCheckoutBtn.innerHTML = "Pro’ya geç <span>→</span>";
+    updateBillingPeriod(document.querySelector('input[name="billingPeriod"]:checked')?.value || "monthly");
+  } finally {
+    if (proCheckoutBtn) proCheckoutBtn.disabled = false;
+  }
+}
+
+billingInputs.forEach((input) => input.addEventListener("change", () => updateBillingPeriod(input.value)));
+if (proCheckoutBtn) proCheckoutBtn.addEventListener("click", () => startCheckout(proCheckoutBtn.dataset.plan || "pro_monthly"));
+
+function updateLandingAuthButton() {
+  const currentButton = document.getElementById("landingLoginBtn");
+  if (!currentButton) return;
+  currentButton.replaceWith(currentButton.cloneNode(true));
+  const button = document.getElementById("landingLoginBtn");
+  if (landingAuthenticated) {
+    button.innerHTML = 'Öğrenmeye git <span>↗</span>';
+    button.addEventListener("click", () => { window.location.href = "/ogren"; });
+  } else {
+    button.addEventListener("click", () => openAuthModal("login"));
+  }
+}
+
+updateLandingAuthButton();
+fetch("/api/me", { credentials: "same-origin" })
+  .then((response) => response.ok ? response.json() : null)
+  .then((data) => {
+    landingAuthenticated = Boolean(data?.user);
+    updateLandingAuthButton();
+  })
+  .catch(() => updateLandingAuthButton());
 
 // Misafir modundayken korumalı rotalara geçiş yapılmasını engelle (Modal aç)
 document.addEventListener("click", (e) => {
@@ -256,6 +332,13 @@ if (authForm) {
 
       if (data.user?.name) {
         localStorage.setItem("subscript_name", data.user.name);
+      }
+      const pendingPlan = sessionStorage.getItem("subscript_pending_checkout");
+      if (pendingPlan === "pro_monthly" || pendingPlan === "pro_yearly") {
+        sessionStorage.removeItem("subscript_pending_checkout");
+        landingAuthenticated = true;
+        await startCheckout(pendingPlan);
+        return;
       }
       localStorage.setItem("subscript_onboarding_seen", "1");
       if (authMode === "register") {

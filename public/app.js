@@ -286,6 +286,9 @@ function updatePlayUI(isPlaying) {
     txt.textContent = "Oynat";
     iconWrap.innerHTML = `<svg class="play-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
   }
+  iconWrap.classList.remove("icon-crossfade");
+  void iconWrap.offsetWidth;
+  iconWrap.classList.add("icon-crossfade");
 }
 
 function disableSubtitles() {
@@ -473,6 +476,9 @@ function checkAnswer() {
 
     feedback.className = "feedback success";
     feedback.innerHTML = `<span class="correct">Eksiksiz ve doğru!</span> Harika dinleme.`;
+    feedback.classList.remove("is-confirmed");
+    void feedback.offsetWidth;
+    feedback.classList.add("is-confirmed");
 
     const completedIndex = current;
     // İlerlemeyi sunucuya kaydet
@@ -489,6 +495,10 @@ function checkAnswer() {
       }).catch(() => {
         showAppNotice("İlerlemen kaydedilemedi. Bağlantı sağlandığında tekrar dene.");
       });
+      apiRequest('/api/review-items', {
+        method: 'DELETE',
+        body: JSON.stringify({ clipId: currentDataFile, groupIndex: current })
+      }).catch(() => {});
     }
 
     setTimeout(() => {
@@ -509,6 +519,12 @@ function checkAnswer() {
     updateStreakUI();
     feedback.className = "feedback partial";
     feedback.textContent = `Kontrol edilemeyen kelime${wrongWords.length > 1 ? "ler" : ""}: ${wrongWords.join(", ")}. Yeşil harfler doğru, kırmızıları tekrar dene.`;
+    if (authToken && currentDataFile && wrongWords.length) {
+      apiRequest('/api/review-items', {
+        method: 'POST',
+        body: JSON.stringify({ clipId: currentDataFile, groupIndex: current, words: wrongWords })
+      }).catch(() => {});
+    }
   }
 }
 
@@ -539,7 +555,40 @@ function showCompletionModal() {
   $("statTotalParts").textContent = `${total}`;
 
   modal.classList.add("open");
+  loadNextRecommendation();
   launchConfetti();
+}
+
+async function loadNextRecommendation() {
+  const container = $("nextRecommendation");
+  if (!container || !authToken) return;
+  container.hidden = true;
+  try {
+    const { recommendation, reason } = await apiRequest(`/api/recommendations/next?exclude=${encodeURIComponent(currentDataFile)}`);
+    if (!recommendation) return;
+    $("nextRecommendationReason").textContent = String(reason || "Sıradaki klip").toUpperCase();
+    $("nextRecommendationTitle").textContent = recommendation.title;
+    $("nextRecommendationMeta").textContent = `${recommendation.level || "B1"} · ${recommendation.groupCount || recommendation.sentenceCount || "Kısa"} parça`;
+    $("nextRecommendationBtn").dataset.clipId = recommendation.id;
+    container.hidden = false;
+  } catch {
+    container.hidden = true;
+  }
+}
+
+async function shareCompletion() {
+  const title = String($("clipTitle")?.textContent || "bir klip").trim();
+  const accuracy = String($("statAccuracy")?.textContent || "%0");
+  const text = `subscript.'te ${title} klibini ${accuracy} doğrulukla tamamladım. Film ve dizilerle İngilizce çalışıyorum.`;
+  try {
+    if (navigator.share) await navigator.share({ title: "subscript. ilerlemem", text });
+    else if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      showAppNotice("İlerleme metni panoya kopyalandı.");
+    } else showAppNotice("Paylaşım bu tarayıcıda kullanılamıyor.");
+  } catch (error) {
+    if (error?.name !== "AbortError") showAppNotice("Paylaşım hazırlanamadı. Lütfen tekrar dene.");
+  }
 }
 
 function launchConfetti() {
@@ -664,6 +713,13 @@ if ($("restartModalBtn")) {
     play(true);
   });
 }
+if ($("shareProgressBtn")) $("shareProgressBtn").addEventListener("click", shareCompletion);
+if ($("nextRecommendationBtn")) $("nextRecommendationBtn").addEventListener("click", async () => {
+  const clipId = $("nextRecommendationBtn").dataset.clipId;
+  if (!clipId) return;
+  $("completionModal").classList.remove("open");
+  await switchClip(clipId);
+});
 
 // ─── Klip Kütüphanesi (Library Modal) ─────────────────────────────────────────
 let globalCatalog = [];
@@ -933,6 +989,24 @@ async function loadUserStats() {
     if ($('profileStreak')) $('profileStreak').textContent = stats.currentStreak || 0;
     if ($('profilePoints')) $('profilePoints').textContent = stats.totalPoints || 0;
     if ($('profileCompletedCount')) $('profileCompletedCount').textContent = stats.totalCompleted || 0;
+    const weeklyGoal = Number(stats.weeklyGoal) || 3;
+    const weeklyActiveDays = Math.min(Number(stats.weeklyActiveDays) || 0, weeklyGoal);
+    const weeklyPercent = Math.min(100, Math.round((weeklyActiveDays / weeklyGoal) * 100));
+    if ($("weeklyGoalCount")) $("weeklyGoalCount").textContent = `${weeklyActiveDays} / ${weeklyGoal} gün`;
+    if ($("weeklyGoalFill")) $("weeklyGoalFill").style.width = `${weeklyPercent}%`;
+    if ($("weeklyGoalCopy")) $("weeklyGoalCopy").textContent = weeklyActiveDays >= weeklyGoal ? "Bu haftaki hedefini tamamladın. İstersen ritmini koruyabilirsin." : `Bu hafta ${weeklyGoal - weeklyActiveDays} gün daha kısa bir pratik yap.`;
+    if ($("weeklyGoalNote")) $("weeklyGoalNote").textContent = weeklyActiveDays >= weeklyGoal ? "Hedef tamamlandı — ekstra çalışma tamamen senin seçimin." : "Hedef, baskı yaratmadan düzen kurmana yardımcı olur.";
+    const completed = Number(stats.totalCompleted) || 0;
+    const streak = Number(stats.currentStreak) || 0;
+    const updateAchievement = (cardId, statusId, reached, progress) => {
+      const card = $(cardId);
+      const status = $(statusId);
+      if (card) card.classList.toggle("is-earned", reached);
+      if (status) status.textContent = reached ? "Kazanıldı" : progress;
+    };
+    updateAchievement("achievementFirst", "achievementFirstStatus", completed >= 1, "Başla");
+    updateAchievement("achievementHunter", "achievementHunterStatus", completed >= 10, `${Math.min(completed, 10)} / 10`);
+    updateAchievement("achievementRegular", "achievementRegularStatus", streak >= 3, `${Math.min(streak, 3)} / 3`);
     if ($("profileResumeTitle") && stats.lastProgress) {
       $("profileResumeTitle").textContent = stats.lastProgress.clipTitle;
       $("profileResumeMeta").textContent =
@@ -941,8 +1015,38 @@ async function loadUserStats() {
         localStorage.setItem("subscript_last_clip", stats.lastProgress.clipId);
       }
     }
+    loadReviewQueue();
   } catch {
     showAppNotice("İstatistikler yüklenemedi. Lütfen tekrar dene.");
+  }
+}
+
+async function loadReviewQueue() {
+  const card = $("reviewQueueCard");
+  const list = $("reviewQueueList");
+  if (!authToken || !card || !list) return;
+  try {
+    const { items } = await apiRequest("/api/review-items");
+    const reviewItems = Array.isArray(items) ? items : [];
+    card.hidden = reviewItems.length === 0;
+    if (!reviewItems.length) return;
+    $("reviewQueueCount").textContent = `${reviewItems.length} ÖĞE`;
+    list.innerHTML = reviewItems.slice(0, 3).map((item) => `
+      <button type="button" class="review-queue-item" data-clip-id="${escapeHtml(item.clip_id)}" data-group-index="${Number(item.group_index)}">
+        <span><strong>${escapeHtml(item.word)}</strong><small>${escapeHtml(item.clipTitle)} · Parça ${Number(item.group_index) + 1}</small></span>
+        <span aria-hidden="true">→</span>
+      </button>
+    `).join("");
+    list.querySelectorAll(".review-queue-item").forEach((button) => button.addEventListener("click", async () => {
+      const clipId = button.dataset.clipId;
+      const groupIndex = Number(button.dataset.groupIndex);
+      if (!clipId || !Number.isInteger(groupIndex)) return;
+      localStorage.setItem(`subscript_last_group_${clipId}`, String(groupIndex));
+      showSection("learn");
+      await switchClip(clipId);
+    }));
+  } catch {
+    card.hidden = true;
   }
 }
 
@@ -1005,7 +1109,11 @@ function applyAvatarStyle(initials) {
 }
 
 function buildDicebearUrl(style, seed) {
-  return `https://api.dicebear.com/10.x/${encodeURIComponent(style)}/svg?seed=${encodeURIComponent(seed)}&radius=50`;
+  const skin = { violet: "#754438", ocean: "#9a5f45", sunset: "#704238", mint: "#87503e", rose: "#61372e", slate: "#8b5b49" }[authUser?.avatarColor] || "#754438";
+  const shirt = { violet: "#a855f7", ocean: "#38bdf8", sunset: "#f97316", mint: "#34d399", rose: "#fb7185", slate: "#64748b" }[authUser?.avatarColor] || "#a855f7";
+  const hair = style === "fun-emoji" ? `<circle cx="45" cy="48" r="16" fill="#2a1816"/><circle cx="70" cy="35" r="18" fill="#2a1816"/><circle cx="95" cy="48" r="16" fill="#2a1816"/>` : style === "pixel-art" ? `<path fill="#321d1a" d="M32 48q4-28 38-28t38 28v42H32z"/>` : style === "bottts" ? `<path fill="#4f46e5" d="M28 50q5-30 42-30t42 30H28z"/><path fill="#3730a3" d="M70 42h52v12H70z"/>` : `<path fill="#35201c" d="M34 50q3-30 36-30t36 30v15H34z"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 160"><rect width="140" height="160" rx="18" fill="#edf0f2"/><path fill="${shirt}" d="M22 160q8-52 48-52t48 52z"/><circle cx="70" cy="70" r="37" fill="${skin}"/>${hair}<circle cx="57" cy="72" r="6" fill="#fff"/><circle cx="83" cy="72" r="6" fill="#fff"/><circle cx="58" cy="73" r="2"/><circle cx="84" cy="73" r="2"/><path d="M59 92q11 9 22 0" fill="none" stroke="#4b241f" stroke-width="4" stroke-linecap="round"/></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
 function routeForSection(section) {
@@ -1363,6 +1471,8 @@ function setupNavigation() {
       upBtn.textContent = plan === "PRO" ? "Aboneliğiniz Aktif (Pro)" : "Pro Plana Yükselt (Stripe)";
       upBtn.disabled = plan === "PRO";
     }
+    const verification = $("verificationStatus");
+    if (verification) verification.textContent = authUser?.emailVerified ? "E-posta adresin doğrulandı." : "E-posta adresin henüz doğrulanmadı.";
 
     const url = new URL(window.location);
     url.pathname = `/settings/${page}`;
@@ -1399,6 +1509,23 @@ function setupNavigation() {
       }
     });
   }
+
+  if ($("resendVerificationBtn")) $("resendVerificationBtn").addEventListener("click", async () => {
+    try { await apiRequest("/api/auth/resend-verification", { method: "POST" }); showAppNotice("Doğrulama e-postası gönderildi."); } catch (error) { showAppNotice(error.message); }
+  });
+  if ($("exportDataBtn")) $("exportDataBtn").addEventListener("click", async () => {
+    try {
+      const data = await apiRequest("/api/profile/export");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      link.download = "subscript-verilerim.json"; link.click(); URL.revokeObjectURL(link.href);
+    } catch (error) { showAppNotice(error.message); }
+  });
+  if ($("deleteAccountBtn")) $("deleteAccountBtn").addEventListener("click", async () => {
+    const password = prompt("Hesabını kalıcı olarak silmek için şifreni yaz:");
+    if (!password) return;
+    try { await apiRequest("/api/profile", { method: "DELETE", body: JSON.stringify({ password }) }); window.location.href = "/"; } catch (error) { showAppNotice(error.message); }
+  });
 
   document.querySelectorAll("[data-avatar-color]").forEach((button) => {
     button.addEventListener("click", async () => {
@@ -1446,6 +1573,12 @@ function setupNavigation() {
       document.querySelectorAll("[data-avatar-style]").forEach((item) => item.classList.remove("selected"));
       button.classList.add("selected");
       updateAvatarGeneratorPreview();
+    });
+  });
+  document.querySelectorAll("[data-avatar-tab]").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll("[data-avatar-tab]").forEach((item) => item.classList.toggle("active", item === tab));
+      document.querySelectorAll("[data-avatar-panel]").forEach((panel) => panel.classList.toggle("active", panel.dataset.avatarPanel === tab.dataset.avatarTab));
     });
   });
   if ($("avatarSeedInput")) $("avatarSeedInput").addEventListener("input", updateAvatarGeneratorPreview);
