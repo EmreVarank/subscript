@@ -25,19 +25,19 @@ Hedefimiz, farklı yabancı dillerdeki günlük konuşmaları daha anlaşılır 
 - Yönetici panelinden klip ve içerik yönetimi
 - Tüm kliplere ücretsiz erişim
 
+## Ekran görüntüleri
+
+**Ana sayfa**
+
+![Subscript ana sayfası](docs/screenshots/ana-sayfa.png)
+
+**Dinleme pratiği**
+
+![Subscript dinleme pratiği ekranı](docs/screenshots/pratik-ekrani.png)
+
 ## Video nasıl alıştırmaya dönüşüyor?
 
-```mermaid
-flowchart TD
-    A["Yönetici YouTube bağlantısı, başlık ve seviye girer"] --> B["Sunucu bağlantıyı doğrular ve arka plan işlemini başlatır"]
-    B --> C["yt-dlp ses akışını geçici olarak indirir"]
-    C --> D["faster-whisper konuşmayı kelime zamanlarıyla metne dönüştürür"]
-    D --> E["Cümleler ve alıştırma grupları oluşturulur"]
-    E --> F["Boş bırakılacak kelimeler seçilir"]
-    F --> G["Transkript ve alıştırma verileri kaydedilir; katalog güncellenir"]
-    G --> H["Kullanıcı klibi dinler ve boşlukları doldurur"]
-    H --> I["Yanıtlar kontrol edilir, ilerleme kaydedilir"]
-```
+![Video bağlantısından alıştırmaya iş akışı](docs/video-akisi.svg)
 
 1. **Bağlantı:** Yönetici paneli geçerli bir YouTube bağlantısı, başlık ve seviye alır. Sunucu işlemi arka planda başlatır ve durumunu takip eder.
 2. **Ses ve metin:** `yt-dlp` ses akışını geçici bir klasöre indirir. `faster-whisper`, konuşmayı kelime düzeyinde zaman damgalarıyla metne çevirir.

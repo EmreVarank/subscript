@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="410" viewBox="0 0 900 410" role="img" aria-labelledby="title desc">
+<title id="title">Videodan alıştırmaya</title><desc id="desc">Video bağlantısı, ses indirme, transkripsiyon, alıştırma oluşturma ve pratik akışı.</desc>
+<rect width="900" height="410" rx="20" fill="#17211d"/>
+<g font-family="Arial, sans-serif" text-anchor="middle">
+<text x="450" y="46" fill="#f7f3eb" font-size="21" font-weight="bold">Videodan alıştırmaya</text>
+<g fill="#273b32" stroke="#496355" stroke-width="1"><rect x="40" y="80" width="240" height="100" rx="14"/><rect x="330" y="80" width="240" height="100" rx="14"/><rect x="620" y="80" width="240" height="100" rx="14"/><rect x="185" y="260" width="240" height="100" rx="14"/><rect x="475" y="260" width="240" height="100" rx="14"/></g>
+<g fill="#f7f3eb" font-size="16" font-weight="bold"><text x="160" y="117">01 · Video bağlantısı</text><text x="450" y="117">02 · Ses indirme</text><text x="740" y="117">03 · Transkripsiyon</text><text x="305" y="297">04 · Alıştırma</text><text x="595" y="297">05 · Dinle ve tamamla</text></g>
+<g fill="#b8c9be" font-size="13"><text x="160" y="145">Yönetici klibi ekler</text><text x="450" y="145">yt-dlp sesi alır</text><text x="740" y="145">faster-whisper metne çevirir</text><text x="305" y="325">Cümleler ve boşluklar oluşur</text><text x="595" y="325">İlerleme kaydedilir</text></g>
+<g fill="none" stroke="#e65d39" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M290 130h29m-8-7 8 7-8 7"/><path d="M580 130h29m-8-7 8 7-8 7"/><path d="M740 190v32H305v27m-7-8 7 8 7-8"/><path d="M435 310h29m-8-7 8 7-8 7"/></g></g></svg>
