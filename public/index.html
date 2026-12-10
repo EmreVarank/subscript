@@ -615,7 +615,11 @@
               <button type="button" class="save-item-button save-clip-button" id="saveClipBtn" aria-label="Klibi kaydet">Klibi kaydet</button>
             </div>
           </section>
-          <div class="video-card">
+          <section class="answer-card" id="practiceEmptyState" hidden aria-labelledby="practiceEmptyTitle">
+            <h2 id="practiceEmptyTitle">Bu klipte kullanılabilir alıştırma yok.</h2>
+            <p>Pratik yapmak için “Klip Seç”ten başka bir klip açabilirsin.</p>
+          </section>
+          <div class="video-card" id="practiceVideoCard">
             <div class="video-stage" id="videoStage">
               <div id="youtubePlayer"></div>
               <!-- Video Overlay to prevent opening captions/settings or scrubbing YouTube directly -->
@@ -650,7 +654,7 @@
             </div>
           </div>
 
-          <div class="answer-card">
+          <div class="answer-card" id="practiceAnswerCard">
             <div class="answer-top">
               <span class="segment-number" id="segmentNumber">PARÇA 01</span>
               <div class="hint-status-wrap">
@@ -680,7 +684,7 @@
         </section>
 
         <!-- Sağ Taraf: Dikey Klip Akışı -->
-        <aside class="transcript-sidebar">
+        <aside class="transcript-sidebar" id="practiceTranscript">
           <div class="panel-title">
             <span>KLİP AKIŞI</span>
             <span class="panel-line"></span>
@@ -763,7 +767,7 @@
       <canvas id="confettiCanvas"></canvas>
       </div>
     </main>
-    <script src="/app.js?v=2"></script>
+    <script src="/app.js?v=3"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>

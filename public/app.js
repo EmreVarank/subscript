@@ -32,6 +32,18 @@ let speed = 1;
 let player = null;
 let playerReady = false;
 let loopInterval = null;
+let clipLoadVersion = 0;
+let keyboardShortcutsReady = false;
+
+function sourceGroupIndex(index = current) {
+  const group = groups[index];
+  if (!group) return null;
+  return Number.isInteger(group.sourceGroupIndex) ? group.sourceGroupIndex : index;
+}
+
+function displayIndexForSource(sourceIndex) {
+  return groups.findIndex((_, index) => sourceGroupIndex(index) === sourceIndex);
+}
 
 // Oyunlaştırma & İstatistikler
 let currentStreak = 0;
@@ -68,9 +80,10 @@ const escapeHtml = (value) => String(value ?? "")
   .replace(/'/g, "&#039;");
 const normalize = (v) =>
   String(v || "")
+    .normalize("NFKC")
     .toLowerCase()
     .replace(/[’‘`]/g, "'")
-    .replace(/[^a-z0-9']/g, "")
+    .replace(/[^\p{L}\p{N}']/gu, "")
     .trim();
 
 // ─── Time formatting ──────────────────────────────────────────────────────────
@@ -92,8 +105,8 @@ const ICONS = {
 /**
  * Boşluk olan kelime için harf sayısı kadar küçük bitişik kutucuk üretir.
  */
-function buildWordTilesMarkup(cleanWord, groupIndex, wordIndex) {
-  const chars = cleanWord.split("");
+function buildWordTilesMarkup(cleanWord, groupIndex, wordIndex, reviewWord = cleanWord) {
+  const chars = [...cleanWord];
   const tilesHtml = chars
     .map(
       (ch, charIndex) => `<input
@@ -111,7 +124,7 @@ function buildWordTilesMarkup(cleanWord, groupIndex, wordIndex) {
     )
     .join("");
 
-  return `<span class="word-tiles-group" data-word="${escapeHtml(cleanWord)}" data-group="${groupIndex}" data-word-idx="${wordIndex}">
+  return `<span class="word-tiles-group" data-word="${escapeHtml(cleanWord)}" data-review-word="${escapeHtml(reviewWord)}" data-group="${groupIndex}" data-word-idx="${wordIndex}">
     <span class="hint-meaning-bubble" id="bubble_${groupIndex}_${wordIndex}" style="display:none;"></span>
     ${tilesHtml}
   </span>`;
@@ -123,12 +136,12 @@ function buildSentenceMarkup(sentence, groupIndex) {
 
   return tokens
     .map((word, wordIdx) => {
-      const cleanWord = word.replace(/[.,!?;:'"()[\]]/g, "");
-      if (blanks.has(wordIdx) && cleanWord.length > 0) {
-        // Noktalama işareti varsa kelimenin ardına ekle
-        const trailingPunct = word.slice(cleanWord.length);
-        return buildWordTilesMarkup(cleanWord, groupIndex, wordIdx) +
-               (trailingPunct ? `<span class="word-static">${escapeHtml(trailingPunct)}</span>` : "");
+      const wordParts = word.match(/^([^\p{L}\p{N}]*)([\p{L}\p{N}]+(?:['’‘][\p{L}\p{N}]+)*)([^\p{L}\p{N}]*)$/u);
+      if (blanks.has(wordIdx) && wordParts) {
+        const [, before, spelling, after] = wordParts;
+        const cleanWord = spelling.replace(/['’‘]/g, "");
+        const punctuation = (value) => value ? `<span class="word-static">${escapeHtml(value)}</span>` : "";
+        return punctuation(before) + buildWordTilesMarkup(cleanWord, groupIndex, wordIdx, normalize(spelling)) + punctuation(after);
       }
       return `<span class="word-static">${escapeHtml(word)}</span>`;
     })
@@ -147,8 +160,23 @@ function buildGroupMarkup(group) {
 // ─── Render ───────────────────────────────────────────────────────────────────
 function render() {
   const group = groups[current];
+  $("practiceEmptyState").hidden = Boolean(group);
+  $("practiceVideoCard").hidden = !group;
+  $("practiceAnswerCard").hidden = !group;
+  $("practiceTranscript").hidden = !group;
+  if (!group) {
+    $("stepCount").textContent = "0 / 0";
+    $("progressFill").style.width = "0%";
+    if ($("progressPercent")) $("progressPercent").textContent = "%0 TAMAMLANDI";
+    $("fillSentence").replaceChildren();
+    $("segmentList").replaceChildren();
+    $("checkButton").disabled = true;
+    $("hintButton").disabled = true;
+    if ($("saveClipBtn")) $("saveClipBtn").hidden = true;
+    return;
+  }
   if (currentDataFile) {
-    localStorage.setItem(`subscript_last_group_${currentDataFile}`, String(current));
+    localStorage.setItem(`subscript_last_group_${currentDataFile}`, String(sourceGroupIndex()));
   }
   const isCompleted = completedGroups.has(current);
   isCurrentPartFirstTry = !isCompleted;
@@ -204,11 +232,11 @@ async function saveStudyItem(itemType, content = "") {
     showAppNotice("Kaydetmek için giriş yapmalısın.", "error");
     return;
   }
-  if (!currentDataFile) return;
+  if (!currentDataFile || sourceGroupIndex() === null) return;
   try {
     const result = await apiRequest("/api/saved-items", {
       method: "POST",
-      body: JSON.stringify({ itemType, clipId: currentDataFile, groupIndex: current, content })
+      body: JSON.stringify({ itemType, clipId: currentDataFile, groupIndex: sourceGroupIndex(), content })
     });
     const names = { word: "Kelime", sentence: "Cümle", clip: "Klip" };
     showAppNotice(`${names[itemType]} kaydedildi.`, "success");
@@ -362,6 +390,7 @@ function startLoopMonitor() {
   stopLoopMonitor();
   disableSubtitles();
   const group = groups[current];
+  if (!group) return;
   loopInterval = setInterval(() => {
     if (!playerReady) return;
     try {
@@ -379,6 +408,7 @@ function play(fromStart = false) {
   if (sectionForPath(window.location.pathname) !== "learn") return;
   if (!playerReady) return;
   const group = groups[current];
+  if (!group) return;
 
   if (fromStart) {
     player.seekTo(group.start, true);
@@ -397,7 +427,7 @@ function play(fromStart = false) {
 
 function togglePlayPause() {
   if (sectionForPath(window.location.pathname) !== "learn") return;
-  if (!playerReady) return;
+  if (!playerReady || !groups[current]) return;
   const state = player.getPlayerState();
   if (state === 1) { // PLAYING
     player.pauseVideo();
@@ -419,9 +449,9 @@ function updateHintButtonLabel() {
 }
 
 function giveHint() {
-  isCurrentPartFirstTry = false;
   const wordGroups = [...document.querySelectorAll(".word-tiles-group")];
-  if (wordGroups.length === 0) return;
+  if (wordGroups.length === 0 || completedGroups.has(current)) return;
+  isCurrentPartFirstTry = false;
 
   if (hintStage === 0) {
     // 1. Kademe: Dinamik Türkçe Anlam Balonunu aç
@@ -465,13 +495,16 @@ function giveHint() {
 
 // ─── Cevap Kontrolü & Oyunlaştırma ────────────────────────────────────────────
 function checkAnswer() {
+  const originalIndex = sourceGroupIndex();
   const wordGroups = [...document.querySelectorAll(".word-tiles-group")];
+  if (originalIndex === null || !wordGroups.length || completedGroups.has(current)) return;
   const feedback = $("feedback");
 
   let allFilled = true;
   let allCorrect = true;
   const incompleteWords = [];
   const wrongWords = [];
+  const wrongReviewWords = [];
 
   wordGroups.forEach((groupEl) => {
     const tiles = [...groupEl.querySelectorAll(".tile-char-input")];
@@ -499,6 +532,7 @@ function checkAnswer() {
       groupEl.classList.add("is-wrong");
       allCorrect = false;
       wrongWords.push(groupEl.dataset.word);
+      wrongReviewWords.push(groupEl.dataset.reviewWord || groupEl.dataset.word);
     }
   });
 
@@ -526,13 +560,14 @@ function checkAnswer() {
     feedback.classList.add("is-confirmed");
 
     const completedIndex = current;
+    const completedVersion = clipLoadVersion;
     // İlerlemeyi sunucuya kaydet
     if (authToken) {
       apiRequest('/api/progress', {
         method: 'POST',
         body: JSON.stringify({
           clipId: currentDataFile,
-          groupIndex: current,
+          groupIndex: originalIndex,
           completed: true,
           firstTry: isCurrentPartFirstTry,
           attempts: hintStage > 0 ? hintStage + 1 : 1
@@ -542,7 +577,7 @@ function checkAnswer() {
       });
       apiRequest('/api/review-items/complete', {
         method: 'POST',
-        body: JSON.stringify({ clipId: currentDataFile, groupIndex: current })
+        body: JSON.stringify({ clipId: currentDataFile, groupIndex: originalIndex })
       }).then(() => {
         loadReviewQueue();
 
@@ -550,14 +585,17 @@ function checkAnswer() {
     }
 
     setTimeout(() => {
-      if (current !== completedIndex) return;
+      if (current !== completedIndex || clipLoadVersion !== completedVersion) return;
       if (current < groups.length - 1) {
         current++;
         render();
         play(true);
-      } else {
-        // Klip Tamamlandı - Final Modalı & Konfeti
+      } else if (completedGroups.size === groups.length) {
         showCompletionModal();
+      } else {
+        current = groups.findIndex((_, index) => !completedGroups.has(index));
+        render();
+        play(true);
       }
     }, 1100);
   } else {
@@ -570,7 +608,7 @@ function checkAnswer() {
     if (authToken && currentDataFile && wrongWords.length) {
       apiRequest('/api/review-items', {
         method: 'POST',
-        body: JSON.stringify({ clipId: currentDataFile, groupIndex: current, words: wrongWords })
+        body: JSON.stringify({ clipId: currentDataFile, groupIndex: originalIndex, words: wrongReviewWords })
       }).catch(() => {});
     }
   }
@@ -593,7 +631,7 @@ function updateStreakUI() {
 // ─── Final Tebrik Modalı ve Konfeti Efekti ────────────────────────────────────
 function showCompletionModal() {
   const modal = $("completionModal");
-  if (!modal) return;
+  if (!modal || !groups.length || completedGroups.size !== groups.length) return;
 
   const total = groups.length;
   const accuracy = Math.round((firstTrySuccessCount / total) * 100);
@@ -695,9 +733,11 @@ function launchConfetti() {
 
 // ─── Klavye Kısayolları (Keyboard Shortcuts) ──────────────────────────────────
 function setupKeyboardShortcuts() {
+  if (keyboardShortcutsReady) return;
+  keyboardShortcutsReady = true;
   window.addEventListener("keydown", (e) => {
     // Sadece öğrenme sayfasındayken kısayollar geçerlidir
-    if (sectionForPath(window.location.pathname) !== "learn") return;
+    if (sectionForPath(window.location.pathname) !== "learn" || !groups[current]) return;
     const targetTag = e.target.tagName.toLowerCase();
     if (targetTag === "input" || targetTag === "textarea") return;
 
@@ -1073,8 +1113,10 @@ async function loadUserStats() {
     updateAchievement("achievementRegular", "achievementRegularStatus", streak >= 3, `${Math.min(streak, 3)} / 3`);
     if ($("profileResumeTitle") && stats.lastProgress) {
       $("profileResumeTitle").textContent = stats.lastProgress.clipTitle;
-      $("profileResumeMeta").textContent =
-        `Parça ${Number(stats.lastProgress.groupIndex) + 1} tamamlandı. Devam etmek için klibe dön.`;
+      const displayNumber = stats.lastProgress.displayGroupNumber;
+      $("profileResumeMeta").textContent = Number.isInteger(displayNumber)
+        ? `Parça ${displayNumber} tamamlandı. Devam etmek için klibe dön.`
+        : "Devam etmek için klibe dön.";
       if (!localStorage.getItem("subscript_last_clip")) {
         localStorage.setItem("subscript_last_clip", stats.lastProgress.clipId);
       }
@@ -1097,7 +1139,7 @@ async function loadReviewQueue() {
     $("reviewQueueCount").textContent = `${reviewItems.length} ÖĞE`;
     list.innerHTML = reviewItems.slice(0, 3).map((item) => `
       <button type="button" class="review-queue-item" data-clip-id="${escapeHtml(item.clip_id)}" data-group-index="${Number(item.group_index)}">
-        <span><strong>${escapeHtml(item.word)}</strong><small>${escapeHtml(item.clipTitle)} · Parça ${Number(item.group_index) + 1}</small></span>
+        <span><strong>${escapeHtml(item.word)}</strong><small>${escapeHtml(item.clipTitle)}${Number.isInteger(item.displayGroupNumber) ? ` · Parça ${item.displayGroupNumber}` : ""}</small></span>
         <span aria-hidden="true">→</span>
       </button>
     `).join("");
@@ -1438,12 +1480,14 @@ async function ensureLearnView() {
       // Yeni kayıt oldu: Sinematik karşılama ve klip seçme ekranını aç
       openCinematicOnboarding();
     } else {
-      const dataFile = params.get("data") || localStorage.getItem("subscript_last_clip") || globalCatalog[0]?.id;
-      if (!dataFile) {
-        document.body.innerHTML = "<p style='padding:2rem'>Henüz hiç klip eklenmemiş.</p>";
-        return;
+      const previousClip = localStorage.getItem("subscript_last_clip");
+      const dataFile = params.get("data") ||
+        (globalCatalog.some((clip) => clip.id === previousClip) ? previousClip : globalCatalog[0]?.id);
+      if (dataFile) await loadClip(dataFile);
+      else {
+        $("clipTitle").textContent = "Henüz klip yok";
+        render();
       }
-      await loadClip(dataFile);
     }
     learnViewLoaded = true;
 
@@ -2046,6 +2090,8 @@ async function switchClip(dataFile) {
   setAppLoading(true, "Klip yükleniyor…");
   try {
     await loadClip(dataFile);
+  } catch (error) {
+    showAppNotice(error.message || "Klip yüklenemedi. Lütfen tekrar dene.", "error");
   } finally {
     setAppLoading(false);
   }
@@ -2053,33 +2099,33 @@ async function switchClip(dataFile) {
 
 // ─── Data Loading ─────────────────────────────────────────────────────────────
 async function loadClip(dataFile) {
-  currentDataFile = dataFile;
-  localStorage.setItem("subscript_last_clip", dataFile);
+  const loadVersion = ++clipLoadVersion;
   const data = await apiRequest(`/api/clips/${encodeURIComponent(dataFile)}`);
-  const progressData = authToken
+  const progressData = authToken && data.groups?.length
     ? await apiRequest(`/api/progress/${encodeURIComponent(dataFile)}`)
     : { progress: [] };
+  if (loadVersion !== clipLoadVersion) return;
 
-  groups = data.groups;
+  currentDataFile = dataFile;
+  groups = Array.isArray(data.groups) ? data.groups : [];
+  if (groups.length) localStorage.setItem("subscript_last_clip", dataFile);
   completedGroups = new Set(
     progressData.progress
       .filter((entry) => entry.completed)
-      .map((entry) => Number(entry.group_index))
-      .filter((index) => Number.isInteger(index) && index >= 0 && index < groups.length)
+      .map((entry) => displayIndexForSource(Number(entry.group_index)))
+      .filter((index) => index >= 0)
   );
   const firstIncomplete = groups.findIndex((_, index) => !completedGroups.has(index));
   furthestGroup = Math.min(
     groups.length - 1,
     Math.max(0, ...completedGroups, firstIncomplete === -1 ? groups.length - 1 : firstIncomplete)
   );
-  const savedGroup = Number(localStorage.getItem(`subscript_last_group_${dataFile}`));
-  const hasSavedGroup = Number.isInteger(savedGroup) &&
-    savedGroup >= 0 &&
-    savedGroup <= furthestGroup;
-  current = hasSavedGroup
+  const savedSourceIndex = localStorage.getItem(`subscript_last_group_${dataFile}`);
+  const savedGroup = savedSourceIndex === null ? -1 : displayIndexForSource(Number(savedSourceIndex));
+  current = savedGroup >= 0 && savedGroup <= furthestGroup
     ? savedGroup
     : firstIncomplete === -1
-      ? groups.length - 1
+      ? Math.max(0, groups.length - 1)
       : firstIncomplete;
   $("clipTitle").textContent = data.title;
   if ($("heroClipTitle")) $("heroClipTitle").textContent = data.title;
@@ -2094,6 +2140,12 @@ async function loadClip(dataFile) {
   }
 
   render();
+  if (!groups.length) {
+    $("completionModal")?.classList.remove("open");
+    stopLoopMonitor();
+    if (playerReady && typeof player?.pauseVideo === "function") player.pauseVideo();
+    return;
+  }
   if (player && playerReady) {
     player.loadVideoById(data.youtubeId);
   } else {
@@ -2372,7 +2424,7 @@ async function renderCinematicCatalog(userLevel) {
       </div>
       <div class="cinematic-clip-meta">
         <strong>${escapeHtml(clip.title)}</strong>
-        <small>${escapeHtml(clip.level || "B1")} · ${escapeHtml(clip.sentenceCount || clip.groupCount || "10+")} parça</small>
+        <small>${escapeHtml(clip.level || "B1")} · ${escapeHtml(clip.groupCount || clip.sentenceCount || "10+")} parça</small>
         <div class="cinematic-clip-btn">
           <span>Bu kliple başla</span>
           <span>↗</span>
@@ -2447,7 +2499,7 @@ function initYouTube(videoId) {
         },
         onStateChange: (event) => {
           disableSubtitles();
-          if (sectionForPath(window.location.pathname) !== "learn" && event.data === YT.PlayerState.PLAYING) {
+          if ((sectionForPath(window.location.pathname) !== "learn" || !groups[current]) && event.data === YT.PlayerState.PLAYING) {
             try { player.pauseVideo(); } catch (e) {}
             stopLoopMonitor();
             updatePlayUI(false);

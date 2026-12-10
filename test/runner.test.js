@@ -160,6 +160,20 @@ test("REGRESYON: Klip kataloğu ve klip veri dosyaları eksiksiz dönmeli", asyn
   assert.equal(notFound.status, 404);
 });
 
+test("Alıştırma seçimi kaynak parça kimliklerini korur", async () => {
+  const list = await req("/api/clips");
+  assert.ok(!list.data.clips.some((clip) => clip.id === "wicked"));
+  const wicked = await req("/api/clips/wicked");
+  assert.deepEqual(wicked.data.groups, []);
+  const office = await req("/api/clips/the-office");
+  const ids = office.data.groups.map((part) => part.sourceGroupIndex);
+  for (const excluded of [10, 23, 35, 37, 44, 49]) assert.ok(!ids.includes(excluded));
+  assert.ok(ids.some((id, index) => index !== id));
+  assert.equal(list.data.clips.find((clip) => clip.id === "the-office").groupCount, ids.length);
+  assert.ok(office.data.groups.every((part) => part.sentences.some((sentence) => sentence.blankIndexes.length)));
+  assert.equal((await req("/api/clips/the-office?raw=1")).status, 403);
+});
+
 test("REGRESYON: Kullanıcı Kaydı & Giriş Validasyonları", async () => {
   // Bozuk JSON gövdesi 500 yerine açıklayıcı 400 dönmeli
   const malformedJson = await req("/api/auth/register", {
@@ -798,8 +812,12 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
   assert.equal(delRes.data.success, true);
 
   // Cümle düzenleme PUT testi
-  const clipDetail = await req("/api/clips/sons-of-anarchy");
+  const clipDetail = await req("/api/clips/sons-of-anarchy?raw=1", {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
   assert.equal(clipDetail.status, 200);
+  assert.equal(clipDetail.data.groups.length, 8);
+  assert.equal(clipDetail.data.exercisePreview[6].excluded, true);
   const origText = clipDetail.data.groups[0].sentences[0].text;
 
   const malformedGroups = structuredClone(clipDetail.data.groups);
@@ -811,7 +829,14 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
   });
   assert.equal(malformedUpdate.status, 400);
 
+  const removeGroup = await req("/api/admin/clips/sons-of-anarchy", {
+    method: "PUT", headers: { Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ groups: clipDetail.data.groups.slice(1) })
+  });
+  assert.equal(removeGroup.status, 400);
+
   clipDetail.data.groups[0].sentences[0].text = origText + " [TEST]";
+  clipDetail.data.groups[0].excludeFromPractice = true;
   const putRes = await req("/api/admin/clips/sons-of-anarchy", {
     method: "PUT",
     headers: { Authorization: `Bearer ${adminToken}` },
@@ -819,9 +844,12 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
   });
   assert.equal(putRes.status, 200);
   assert.equal(putRes.data.success, true);
+  const afterExcluding = await req("/api/clips/sons-of-anarchy");
+  assert.equal(afterExcluding.data.groups[0].sourceGroupIndex, 1);
 
   // Geri al
   clipDetail.data.groups[0].sentences[0].text = origText;
+  delete clipDetail.data.groups[0].excludeFromPractice;
   await req("/api/admin/clips/sons-of-anarchy", {
     method: "PUT",
     headers: { Authorization: `Bearer ${adminToken}` },

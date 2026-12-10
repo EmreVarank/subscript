@@ -433,7 +433,7 @@
       modal.classList.remove("hidden");
 
       try {
-        const data = await apiRequest(`/api/clips/${encodeURIComponent(clipId)}`);
+        const data = await apiRequest(`/api/clips/${encodeURIComponent(clipId)}?raw=1`);
         currentEditingData = data;
 
         titleEl.textContent = data.title;
@@ -442,12 +442,16 @@
         document.getElementById("editorSelectLevel").value = data.level || "B1";
 
         const totalSentences = data.groups.reduce((acc, g) => acc + (g.sentences ? g.sentences.length : 0), 0);
-        metaEl.textContent = `${data.groups.length} Parça · ${totalSentences} Cümle · YouTube ID: ${data.youtubeId}`;
+        const excludedCount = (data.exercisePreview || []).filter((part) => part.excluded).length;
+        metaEl.textContent = `${data.groups.length} Parça · ${totalSentences} Cümle · ${excludedCount} alıştırma dışında · YouTube ID: ${data.youtubeId}`;
 
         // Grupları ve cümleleri render et
         container.innerHTML = data.groups.map((group, gIdx) => {
+          const preview = data.exercisePreview?.[gIdx];
+          const automaticLabel = { "too-short": "Yetersiz kelime", "no-target": "Uygun hedef yok", "manual": "İçerik kararı" }[preview?.reason] || "Kalite kuralı";
           const sentencesHtml = group.sentences.map((s, sIdx) => {
-            const blankWords = (s.blankIndexes || []).map(idx => s.text.split(" ")[idx]).filter(Boolean).join(", ");
+            const blankWords = (preview?.excluded ? [] : preview?.blanks?.[sIdx] ?? s.blankIndexes ?? [])
+              .map(idx => s.text.split(" ")[idx]).filter(Boolean).join(", ");
             return `
               <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
                 <div class="flex justify-between items-center text-xs text-slate-400">
@@ -459,8 +463,8 @@
                   data-sentence="${sIdx}" 
                   class="sentence-input w-full p-2.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-indigo-500 font-medium leading-relaxed resize-y"
                   rows="2"
-                >${s.text}</textarea>
-                ${blankWords ? `<div class="text-[11px] text-amber-300/80 flex items-center gap-1"><span>🎯 Hedef Boşluk Kelimeleri:</span> <strong class="text-amber-300">${blankWords}</strong></div>` : ''}
+                >${adminEscapeHtml(s.text)}</textarea>
+                ${blankWords ? `<div class="text-[11px] text-amber-300/80 flex items-center gap-1"><span>🎯 Alıştırmadaki hedefler:</span> <strong class="text-amber-300">${adminEscapeHtml(blankWords)}</strong></div>` : ''}
               </div>
             `;
           }).join("");
@@ -471,6 +475,11 @@
                 <span class="text-xs font-black uppercase tracking-wider text-indigo-400">PARÇA ${String(gIdx + 1).padStart(2, "0")}</span>
                 <span class="text-xs font-mono text-slate-400">${group.start}s — ${group.end}s (${(group.end - group.start).toFixed(1)} sn)</span>
               </div>
+              <label class="flex items-center gap-2 text-sm text-slate-300">
+                <input type="checkbox" class="practice-exclusion" data-group="${gIdx}" ${group.excludeFromPractice ? "checked" : ""}>
+                Alıştırmadan çıkar (transkript ve ilerleme korunur)
+              </label>
+              ${preview?.excluded && !group.excludeFromPractice ? `<p class="text-xs text-amber-300">Şu anda alıştırma dışında: ${automaticLabel}.</p>` : ""}
               <div class="space-y-3">
                 ${sentencesHtml}
               </div>
@@ -479,7 +488,7 @@
         }).join("");
 
       } catch (err) {
-        container.innerHTML = `<div class="p-10 text-center text-rose-400 font-bold">Klip yüklenemedi: ${err.message}</div>`;
+        container.innerHTML = `<div class="p-10 text-center text-rose-400 font-bold">Klip yüklenemedi: ${adminEscapeHtml(err.message)}</div>`;
       }
     }
 
@@ -512,6 +521,12 @@
           if (currentEditingData.groups[gIdx] && currentEditingData.groups[gIdx].sentences[sIdx]) {
             currentEditingData.groups[gIdx].sentences[sIdx].text = updatedText;
           }
+        });
+        document.querySelectorAll(".practice-exclusion").forEach((input) => {
+          const group = currentEditingData.groups[Number(input.dataset.group)];
+          if (!group) return;
+          if (input.checked) group.excludeFromPractice = true;
+          else delete group.excludeFromPractice;
         });
 
         currentEditingData.title = newTitle || currentEditingData.title;
