@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="tr">
   <head>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>subscript — İngilizce Dinleme Pratiği</title>
@@ -101,7 +102,7 @@
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/></svg>
             </li>
             <li class="cinematic-step-item" data-step-indicator="2">
-              <span class="step-text">Favoriler</span>
+              <span class="step-text">Hedefin</span>
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             </li>
             <li class="cinematic-step-item" data-step-indicator="3">
@@ -162,16 +163,37 @@
           </div>
         </div>
 
-        <!-- Adım 2: Favori Dizi / Film -->
+        <!-- Adım 2: Hedef, günlük süre ve favori dizi / film -->
         <div class="cinematic-step-pane" id="cinematicStep2" hidden>
           <p class="cinematic-eyebrow">KİŞİSELLEŞTİRME</p>
-          <h1 class="cinematic-title">Herhangi bir favori dizin veya filmin var mı?</h1>
-          <p class="cinematic-desc">En çok izlemekten keyif aldığın yapımları bizimle paylaş. Hangi dünyalarla pratik yapmak istediğini öğrenmek istiyoruz.</p>
+          <h1 class="cinematic-title">Bugünkü planın nasıl olsun?</h1>
+          <p class="cinematic-desc">Hedefini ve ayırabileceğin süreyi seç; önerilerini buna göre şekillendirelim.</p>
+
+          <div class="cinematic-preference-group" aria-labelledby="cinematicGoalLabel">
+            <span class="cinematic-preference-label" id="cinematicGoalLabel">Önceliğin ne?</span>
+            <div class="cinematic-choice-grid" id="cinematicGoalOptions">
+              <button type="button" class="cinematic-choice-button active" data-learning-goal="listening">Dinleme</button>
+              <button type="button" class="cinematic-choice-button" data-learning-goal="speaking">Konuşma</button>
+              <button type="button" class="cinematic-choice-button" data-learning-goal="work">İş İngilizcesi</button>
+              <button type="button" class="cinematic-choice-button" data-learning-goal="travel">Seyahat</button>
+            </div>
+          </div>
+
+          <div class="cinematic-preference-group" aria-labelledby="cinematicMinutesLabel">
+            <span class="cinematic-preference-label" id="cinematicMinutesLabel">Günde ne kadar zaman ayırabilirsin?</span>
+            <div class="cinematic-choice-grid cinematic-minutes-grid" id="cinematicMinutesOptions">
+              <button type="button" class="cinematic-choice-button" data-daily-minutes="5">5 dk</button>
+              <button type="button" class="cinematic-choice-button active" data-daily-minutes="10">10 dk</button>
+              <button type="button" class="cinematic-choice-button" data-daily-minutes="15">15 dk</button>
+              <button type="button" class="cinematic-choice-button" data-daily-minutes="20">20 dk</button>
+              <button type="button" class="cinematic-choice-button" data-daily-minutes="30">30 dk</button>
+            </div>
+          </div>
 
           <div class="cinematic-request-box">
             <div class="cinematic-notice-badge">
               <span class="notice-icon">✨</span>
-              <span>Talebe göre istek dizinizin / filminizin klip sayısı arttırılacaktır</span>
+              <span>İstersen favori dizi veya filmini de ekle; kütüphaneyi buna göre büyütelim.</span>
             </div>
 
             <div class="cinematic-input-wrap">
@@ -274,10 +296,7 @@
           <p class="p"><span id="loginAccountPrompt">Henüz hesabın yok mu?</span> <button type="button" class="span" id="loginRegisterHint">Ücretsiz başla</button></p>
           <p class="p line">veya</p>
           <div class="flex-row social-row">
-            <button class="btn google" type="button" id="googleLoginButton">
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.27c0-.72-.06-1.42-.18-2.09H12v3.96h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.14c1.84-1.69 2.91-4.18 2.91-7.26z"/><path fill="#34A853" d="M12 21.77c2.63 0 4.84-.87 6.45-2.34l-3.14-2.45c-.87.58-1.98.92-3.31.92-2.54 0-4.69-1.72-5.46-4.03H3.29v2.53A9.74 9.74 0 0 0 12 21.77z"/><path fill="#FBBC05" d="M6.54 13.87a5.85 5.85 0 0 1 0-3.74V7.6H3.29a9.78 9.78 0 0 0 0 8.8l3.25-2.53z"/><path fill="#EA4335" d="M12 6.1c1.43 0 2.71.49 3.72 1.45l2.79-2.79C16.84 3.2 14.63 2.23 12 2.23a9.74 9.74 0 0 0-8.71 5.37l3.25 2.53C7.31 7.82 9.46 6.1 12 6.1z"/></svg>
-              Google ile devam et
-            </button>
+            <div class="btn google" id="googleLoginButton" aria-label="Google ile devam et"></div>
             <button class="btn apple" type="button" id="appleLoginButton">
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.53 4.08zM12.03 7.25C11.88 5.02 13.69 3.18 15.77 3c.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
               Apple ile devam et
@@ -302,9 +321,8 @@
           <section class="settings-page" data-settings-page="account">
             <div class="settings-card">
               <div class="settings-card-heading compact"><div><p class="eyebrow">ABONELİK</p><h2>Planın</h2></div><span id="settingsPlanBadge" class="settings-plan-badge">FREE</span></div>
-              <p class="settings-muted">Pro plana geçerek sınırsız film/dizi sahnesi ve yapay zeka ipuçlarına eriş.</p>
-              <button type="button" id="upgradePlanBtn" class="settings-upgrade-button">Pro plana yükselt</button>
-              <div class="settings-divider"></div>
+              <p class="settings-muted">Tüm klipler ve ilerleme takibi ücretsiz. Keyfini çıkar!</p>
+<div class="settings-divider"></div>
               <div class="settings-card-heading compact"><div><p class="eyebrow">VERİ VE GÜVENLİK</p><h2>Hesabın</h2></div></div>
               <p class="settings-muted" id="verificationStatus">E-posta doğrulama durumu yükleniyor…</p>
               <button type="button" id="resendVerificationBtn" class="settings-secondary-button">Doğrulama e-postasını yeniden gönder</button>
@@ -496,6 +514,15 @@
               </div>
             </section>
 
+            <section class="profile-section-card saved-items-card" id="savedItemsCard" hidden>
+              <div class="profile-section-heading">
+                <div><p class="eyebrow">KAYDEDİLENLER</p><h2>Sonra dönmek istediklerin</h2></div>
+                <span class="profile-section-link" id="savedItemsCount">0 ÖĞE</span>
+              </div>
+              <p class="saved-items-copy">Kelime, cümle ve kliplerini notlarınla birlikte burada tut.</p>
+              <div class="saved-items-list" id="savedItemsList"></div>
+            </section>
+
             <section class="profile-section-card">
               <div class="profile-section-heading">
                 <div>
@@ -568,8 +595,8 @@
             <section class="profile-section-card profile-tip-card">
               <span class="profile-tip-icon">✦</span>
               <p class="eyebrow">BUGÜNÜN ÖNERİSİ</p>
-              <h2>Her gün 10 dakika dinle.</h2>
-              <p>Kısa ve düzenli tekrarlar, uzun çalışma seanslarından daha kalıcı sonuç verir.</p>
+              <h2 id="profileDailyPlanTitle">Her gün 10 dakika dinle.</h2>
+              <p id="profileDailyPlanCopy">Kısa ve düzenli tekrarlar, uzun çalışma seanslarından daha kalıcı sonuç verir.</p>
               <button type="button" class="profile-action-button" data-section="learn">Çalışmaya dön <span>→</span></button>
             </section>
           </aside>
@@ -578,13 +605,14 @@
 
       <section class="admin-view" id="adminView" hidden aria-label="Admin paneli"></section>
 
-      <!-- Ana 2 Sütunlu Grid: Sol (Video + Egzersiz), Sağ (Klip Akışı) -->
+<!-- Ana 2 Sütunlu Grid: Sol (Video + Egzersiz), Sağ (Klip Akışı) -->
       <div class="main-layout" id="mainLayout">
         <section class="practice-column">
           <section class="lesson-head" aria-label="Seçili klip">
             <div class="title-with-switch">
               <h1 id="clipTitle">Yükleniyor…</h1>
               <button type="button" class="change-clip-link" id="changeClipLink">Değiştir ▾</button>
+              <button type="button" class="save-item-button save-clip-button" id="saveClipBtn" aria-label="Klibi kaydet">Klibi kaydet</button>
             </div>
           </section>
           <div class="video-card">
@@ -681,6 +709,10 @@
               <option value="B2">B2</option>
               <option value="C1">C1</option>
             </select>
+            <select id="libraryTopicFilter" aria-label="Konu filtresi"><option value="all">Tüm konular</option><option value="work">İş</option><option value="crime">Suç</option><option value="drama">Drama</option><option value="fantasy">Fantastik</option><option value="thriller">Gerilim</option><option value="music">Müzik</option></select>
+            <select id="libraryAccentFilter" aria-label="Aksan filtresi"><option value="all">Tüm aksanlar</option><option value="american">Amerikan</option><option value="british">Britanya</option></select>
+            <select id="libraryDurationFilter" aria-label="Süre filtresi"><option value="all">Tüm süreler</option><option value="short">2 dk altı</option><option value="medium">2–4 dk</option><option value="long">4 dk üzeri</option></select>
+            <select id="libraryDifficultyFilter" aria-label="Zorluk filtresi"><option value="all">Tüm zorluklar</option><option value="easy">Kolay</option><option value="medium">Orta</option><option value="hard">Zor</option></select>
           </div>
           <div class="library-grid" id="libraryGrid">
             <!-- JavaScript dinamik dolduracak -->
@@ -731,7 +763,7 @@
       <canvas id="confettiCanvas"></canvas>
       </div>
     </main>
-    <script src="/app.js"></script>
+    <script src="/app.js?v=2"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>subscript — Yönetim Paneli</title>
@@ -9,35 +10,48 @@
   <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
-    body { font-family: 'Sofia Sans', sans-serif; background: #0b1120; color: #f1f5f9; }
+    body { font-family: 'Sofia Sans', sans-serif; background: #f5f2ea; color: #17211d; }
     .mono { font-family: 'Sofia Sans', sans-serif; }
     .admin-shell { display: flex; gap: 2rem; max-width: 1440px; margin: 0 auto; }
     .admin-sidebar {
       position: sticky; top: 2.5rem; align-self: flex-start; width: 190px; min-width: 190px;
       min-height: calc(100vh - 5rem); padding: 1rem 1rem 1.25rem 0;
-      border-right: 1px solid #1e293b; display: flex; flex-direction: column;
+      border-right: 1px solid #d7d0c3; display: flex; flex-direction: column;
     }
-    .admin-brand { color: #a78bfa; font-size: 1.5rem; font-weight: 900; letter-spacing: -0.06em; margin: 0 0 2.25rem .65rem; }
-    .admin-brand span { color: #fb7185; }
+    .admin-brand { color: #17211d; font-size: 1.5rem; font-weight: 900; letter-spacing: -0.06em; margin: 0 0 2.25rem .65rem; }
+    .admin-brand span { color: #df5c36; }
     .admin-nav { display: grid; gap: .55rem; }
     .admin-nav a {
       display: flex; align-items: center; gap: .7rem; padding: .8rem .85rem;
-      border: 1px solid transparent; border-radius: .8rem; color: #94a3b8;
+      border: 1px solid transparent; border-radius: .8rem; color: #66706b;
       font-size: .82rem; font-weight: 700; text-decoration: none; transition: .2s ease;
     }
-    .admin-nav a:hover { color: #fff; background: #172033; border-color: #334155; }
-    .admin-nav a.active { color: #c4b5fd; background: rgba(99,102,241,.16); border-color: rgba(129,140,248,.35); }
+    .admin-nav a:hover { color: #17211d; background: #ece7db; border-color: #d7d0c3; }
+    .admin-nav a.active { color: #487467; background: rgba(72,116,103,.13); border-color: rgba(72,116,103,.28); }
     .admin-nav-icon { width: 1.25rem; text-align: center; font-size: 1rem; }
     .admin-content { min-width: 0; flex: 1; animation: settingsPageIn .22s ease-out; }
     @keyframes settingsPageIn { from { opacity: .35; transform: translateY(6px); } to { opacity: 1; transform: none; } }
     @media (max-width: 760px) {
       body { padding: 1rem !important; }
       .admin-shell { display: block; }
-      .admin-sidebar { position: static; width: auto; min-width: 0; min-height: 0; padding: 0 0 1rem; border-right: 0; border-bottom: 1px solid #1e293b; }
+      .admin-sidebar { position: static; width: auto; min-width: 0; min-height: 0; padding: 0 0 1rem; border-right: 0; border-bottom: 1px solid #d7d0c3; }
       .admin-brand { margin: 0 0 1rem; }
       .admin-nav { display: flex; overflow-x: auto; }
       .admin-nav a { white-space: nowrap; }
     }
+    /* Tailwind utility colours are scoped to the admin panel so light mode keeps the app palette. */
+    body .bg-slate-900, body .bg-slate-900\/90 { background: #fffdf9 !important; }
+    body .bg-slate-950, body .bg-slate-950\/60, body .bg-slate-950\/70, body .bg-slate-950\/80, body .bg-black\/70 { background: #ece7db !important; }
+    body .bg-slate-800 { background: #e2dacb !important; }
+    body .border-slate-700, body .border-slate-800, body .border-slate-800\/80 { border-color: #d7d0c3 !important; }
+    body .text-white { color: #17211d !important; }
+    body .text-slate-300, body .text-slate-400, body .text-slate-500 { color: #66706b !important; }
+    body .bg-indigo-600, body .bg-emerald-600 { background: #487467 !important; }
+    body .hover\\:bg-indigo-500:hover, body .hover\\:bg-emerald-500:hover { background: #326455 !important; }
+    body .text-indigo-300, body .text-indigo-400, body .text-emerald-400 { color: #487467 !important; }
+    body .bg-indigo-500\/10, body .bg-indigo-500\/20, body .bg-emerald-500\/10 { background: rgba(72,116,103,.12) !important; }
+    body .border-indigo-500\/20, body .border-indigo-500\/30 { border-color: rgba(72,116,103,.28) !important; }
+    body input, body select { color: #17211d !important; background: #fffdf9 !important; border-color: #d7d0c3 !important; }
   </style>
 </head>
 <body class="min-h-screen p-6 md:p-10">

@@ -26,6 +26,8 @@ test.before(async () => {
         APP_URL: BASE_URL,
         DATABASE_FILE: testDatabaseFile,
         STRIPE_WEBHOOK_SECRET: "whsec_test_only",
+        TRUST_PROXY: "1",
+        PAYMENTS_ENABLED: "true",
         NODE_ENV: "test"
       },
       stdio: "pipe"
@@ -54,14 +56,24 @@ test.after(async () => {
 
 // Yardımcı İstek Fonksiyonu
 async function req(path, options = {}) {
+  const { skipAutoVerify, ...fetchOptions } = options;
   const res = await fetch(`${BASE_URL}${path}`, {
-    ...options,
+    ...fetchOptions,
     headers: {
       "Content-Type": "application/json",
       ...(options.headers || {})
     }
   });
   const data = await res.json().catch(() => null);
+  if (path === "/api/auth/register" && res.status === 201 && !skipAutoVerify) {
+    const verified = await req("/api/auth/verify-code", {
+      method: "POST",
+      headers: options.headers,
+      body: JSON.stringify({ name: data.name, code: data.testCode })
+    });
+    assert.equal(verified.status, 200);
+    return { status: res.status, ok: res.ok, data: { user: verified.data.user }, headers: verified.headers };
+  }
   return { status: res.status, ok: res.ok, data, headers: res.headers };
 }
 
@@ -71,6 +83,28 @@ function sessionCookie(response) {
   assert.match(header, /HttpOnly/);
   return header.match(/subscript_token=([^;]+)/)[1];
 }
+
+test("E-posta kodu doğrulanmadan oturum açılamaz", async () => {
+  const name = `Kod Test ${Date.now()}`;
+  const password = "valid-password-123";
+  const headers = { "X-Real-IP": "198.51.100.244" };
+  const registration = await req("/api/auth/register", {
+    method: "POST", headers, skipAutoVerify: true,
+    body: JSON.stringify({ name, email: `kod_${Date.now()}@test.com`, password })
+  });
+  assert.equal(registration.status, 201);
+  assert.equal(registration.headers.get("set-cookie"), null);
+  const login = await req("/api/auth/login", { method: "POST", headers, body: JSON.stringify({ name, password }) });
+  assert.equal(login.status, 403);
+  const wrongCode = registration.data.testCode === "000000" ? "000001" : "000000";
+  const wrong = await req("/api/auth/verify-code", { method: "POST", headers, body: JSON.stringify({ name, code: wrongCode }) });
+  assert.equal(wrong.status, 400);
+  const verified = await req("/api/auth/verify-code", { method: "POST", headers, body: JSON.stringify({ name, code: registration.data.testCode }) });
+  assert.equal(verified.status, 200);
+  assert.ok(sessionCookie(verified));
+  const reused = await req("/api/auth/verify-code", { method: "POST", headers, body: JSON.stringify({ name, code: registration.data.testCode }) });
+  assert.equal(reused.status, 400);
+});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BÖLÜM 1: REGRESYON TESTLERİ (Mevcut Temel Özellikler)
@@ -130,7 +164,7 @@ test("REGRESYON: Kullanıcı Kaydı & Giriş Validasyonları", async () => {
   // Bozuk JSON gövdesi 500 yerine açıklayıcı 400 dönmeli
   const malformedJson = await req("/api/auth/register", {
     method: "POST",
-    headers: { "X-Forwarded-For": "198.51.100.10" },
+    headers: { "X-Real-IP": "198.51.100.10" },
     body: "{\"name\":\"Ali\","
   });
   assert.equal(malformedJson.status, 400);
@@ -227,7 +261,7 @@ test("REGRESYON: Cookie oturumları CSRF ve büyük gövdelere karşı korunmal�
 
   const oversized = await req("/api/auth/register", {
     method: "POST",
-    headers: { "X-Forwarded-For": "198.51.100.77" },
+    headers: { "X-Real-IP": "198.51.100.77" },
     body: JSON.stringify({ name: "x".repeat(1_000_001), email: "large@test.com", password: "password123" })
   });
   assert.equal(oversized.status, 413);
@@ -238,14 +272,14 @@ test("SPRINT 1: Kimlik doğrulama endpoint'leri rate limit uygulamalı", async (
   for (let index = 0; index < 5; index += 1) {
     const login = await req("/api/auth/login", {
       method: "POST",
-      headers: { "X-Forwarded-For": ip },
+      headers: { "X-Real-IP": ip },
       body: JSON.stringify({ name: "Olmayan Kullanıcı", password: "wrong_password" })
     });
     assert.equal(login.status, 401);
   }
   const blockedLogin = await req("/api/auth/login", {
     method: "POST",
-    headers: { "X-Forwarded-For": ip },
+    headers: { "X-Real-IP": ip },
     body: JSON.stringify({ name: "Olmayan Kullanıcı", password: "wrong_password" })
   });
   assert.equal(blockedLogin.status, 429);
@@ -254,14 +288,14 @@ test("SPRINT 1: Kimlik doğrulama endpoint'leri rate limit uygulamalı", async (
   for (let index = 0; index < 5; index += 1) {
     const forgot = await req("/api/auth/forgot-password", {
       method: "POST",
-      headers: { "X-Forwarded-For": resetIp },
+      headers: { "X-Real-IP": resetIp },
       body: JSON.stringify({ email: `unknown_${index}@test.com` })
     });
     assert.equal(forgot.status, 200);
   }
   const blockedReset = await req("/api/auth/forgot-password", {
     method: "POST",
-    headers: { "X-Forwarded-For": resetIp },
+    headers: { "X-Real-IP": resetIp },
     body: JSON.stringify({ email: "unknown_blocked@test.com" })
   });
   assert.equal(blockedReset.status, 429);
@@ -270,7 +304,7 @@ test("SPRINT 1: Kimlik doğrulama endpoint'leri rate limit uygulamalı", async (
   for (let index = 0; index < 10; index += 1) {
     const register = await req("/api/auth/register", {
       method: "POST",
-      headers: { "X-Forwarded-For": registrationIp },
+      headers: { "X-Real-IP": registrationIp },
       body: JSON.stringify({
         name: `Limit User ${index}`,
         email: `limit_${Date.now()}_${index}@test.com`,
@@ -281,7 +315,7 @@ test("SPRINT 1: Kimlik doğrulama endpoint'leri rate limit uygulamalı", async (
   }
   const blockedRegistration = await req("/api/auth/register", {
     method: "POST",
-    headers: { "X-Forwarded-For": registrationIp },
+    headers: { "X-Real-IP": registrationIp },
     body: JSON.stringify({ name: "Limit User Blocked", email: `limit_blocked_${Date.now()}@test.com`, password: "password123" })
   });
   assert.equal(blockedRegistration.status, 429);
@@ -290,7 +324,7 @@ test("SPRINT 1: Kimlik doğrulama endpoint'leri rate limit uygulamalı", async (
 test("SPRINT 1: Şifre değişikliği eski oturumları geçersiz kılmalı", async () => {
   const reg = await req("/api/auth/register", {
     method: "POST",
-    headers: { "X-Forwarded-For": "198.51.100.91" },
+    headers: { "X-Real-IP": "198.51.100.91" },
     body: JSON.stringify({ name: "Password Session User", email: `password_session_${Date.now()}@test.com`, password: "old_password123" })
   });
   const oldToken = sessionCookie(reg);
@@ -333,6 +367,22 @@ test("REGRESYON: Profil CEFR seviyesi güncelleme", async () => {
   });
   assert.equal(validLevel.status, 200);
   assert.equal(validLevel.data.user.level, "B2");
+
+  const invalidPreferences = await req("/api/profile/learning-preferences", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ learningGoal: "invalid", dailyMinutes: 10 })
+  });
+  assert.equal(invalidPreferences.status, 400);
+
+  const validPreferences = await req("/api/profile/learning-preferences", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ learningGoal: "work", dailyMinutes: 15 })
+  });
+  assert.equal(validPreferences.status, 200);
+  assert.equal(validPreferences.data.user.learningGoal, "work");
+  assert.equal(validPreferences.data.user.dailyMinutes, 15);
 
   const avatarUpdate = await req("/api/profile/update", {
     method: "POST",
@@ -414,9 +464,79 @@ test("SPRINT 1: Kullanıcı ilerlemesi (Progress) kaydetme ve İstatistik (Stats
   assert.equal(stats.data.accuracy, 50); // 1 tanesi firstTry
   assert.equal(stats.data.currentStreak, 1);
   assert.equal(stats.data.totalPoints, 25); // 2*10 + 1*5 = 25 puan
+  assert.equal(stats.data.todayCompleted, 2);
+  assert.equal(stats.data.todayMinutes, 3);
+  assert.equal(stats.data.dailyGoalMinutes, 10);
+  assert.equal(stats.data.dailyGoalPercent, 30);
+  assert.equal(stats.data.isReturnDay, false);
   assert.equal(stats.data.lastProgress.clipId, "the-office");
   assert.equal(stats.data.lastProgress.groupIndex, 1);
   assert.match(stats.data.lastProgress.clipTitle, /office/i);
+
+  // Yanlış cevap ertesi gün için tekrar kuyruğuna eklenir.
+  const reviewSave = await req("/api/review-items", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ clipId: "the-office", groupIndex: 0, words: ["partner"] })
+  });
+  assert.equal(reviewSave.status, 200);
+  assert.equal(reviewSave.data.saved, 1);
+
+  const pendingReview = await req("/api/review-items", {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  assert.equal(pendingReview.status, 200);
+  assert.equal(pendingReview.data.items.length, 0);
+
+  // Henüz zamanı gelmemiş bir tekrar, yanlışlıkla ileri aşamaya alınmaz.
+  const prematureComplete = await req("/api/review-items/complete", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ clipId: "the-office", groupIndex: 0 })
+  });
+  assert.equal(prematureComplete.status, 200);
+  assert.equal(prematureComplete.data.scheduled, 0);
+
+  const savedWord = await req("/api/saved-items", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ itemType: "word", clipId: "the-office", groupIndex: 0, content: "safety" })
+  });
+  assert.equal(savedWord.status, 200);
+  assert.equal(savedWord.data.item.content, "safety");
+
+  const savedSentence = await req("/api/saved-items", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ itemType: "sentence", clipId: "the-office", groupIndex: 0, content: "Last week I gave a fire safety talk." })
+  });
+  assert.equal(savedSentence.status, 200);
+
+  const savedClip = await req("/api/saved-items", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ itemType: "clip", clipId: "the-office" })
+  });
+  assert.equal(savedClip.status, 200);
+
+  const savedItems = await req("/api/saved-items", { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(savedItems.status, 200);
+  assert.equal(savedItems.data.items.length, 3);
+  assert.match(savedItems.data.items.find((item) => item.itemType === "word").exampleText, /fire safety talk/i);
+
+  const note = await req(`/api/saved-items/${savedWord.data.item.id}`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ note: "Sunumlarda işe yarar." })
+  });
+  assert.equal(note.status, 200);
+  assert.equal(note.data.note, "Sunumlarda işe yarar.");
+
+  const removeSaved = await req(`/api/saved-items/${savedClip.data.item.id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  assert.equal(removeSaved.status, 200);
 });
 
 test("SPRINT 1: Ücretsiz plan günlük iki farklı kliple sınırlandırılmalı", async () => {
@@ -439,6 +559,10 @@ test("SPRINT 1: Ücretsiz plan günlük iki farklı kliple sınırlandırılmal�
 });
 
 test("SPRINT 1: Şifre Sıfırlama (Forgot & Reset Password) Tam Akışı", async () => {
+  const resetPage = await fetch(`${BASE_URL}/reset-password?token=test`);
+  assert.equal(resetPage.status, 200);
+  assert.equal(resetPage.headers.get("referrer-policy"), "no-referrer");
+  assert.match(await resetPage.text(), /reset-password\.js/);
   const email = `reset_${Date.now()}@test.com`;
   const reg = await req("/api/auth/register", {
     method: "POST",
@@ -519,6 +643,7 @@ test("SPRINT 2: Abonelik Planları ödeme doğrulaması olmadan değişmemeli", 
   assert.equal(plans.status, 200);
   assert.equal(plans.data.plans.length, 3);
   assert.equal(plans.data.plans[0].id, "free");
+  assert.equal(plans.data.plans.find((plan) => plan.id === "pro_monthly").trialDays, 7);
 
   // Kullanıcı başlangıçta 'free' planda olmalı
   const me = await req("/api/me", { headers: { Authorization: `Bearer ${token}` } });
@@ -560,6 +685,19 @@ test("SPRINT 2: Abonelik Planları ödeme doğrulaması olmadan değişmemeli", 
 
   const mePro = await req("/api/me", { headers: { Authorization: `Bearer ${token}` } });
   assert.equal(mePro.data.user.plan, "pro");
+
+  const subscription = await req("/api/subscription", { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(subscription.status, 200);
+  assert.equal(subscription.data.subscription.plan, "pro_monthly");
+  assert.equal(subscription.data.subscription.status, "active");
+
+  const duplicateWebhook = await req("/api/subscription/webhook", {
+    method: "POST",
+    headers: { "Stripe-Signature": `t=${timestamp},v1=${signature}` },
+    body: webhookPayload
+  });
+  assert.equal(duplicateWebhook.status, 200);
+  assert.equal(duplicateWebhook.data.duplicate, true);
 });
 
 test("SPRINT 2: Doğrulanmamış OAuth girişleri reddedilmeli", async () => {
@@ -580,7 +718,7 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
   // Normal kullanıcı admin endpoint'ine erişemez (403)
   const reg = await req("/api/auth/register", {
     method: "POST",
-    headers: { "X-Forwarded-For": "198.51.100.201" },
+    headers: { "X-Real-IP": "198.51.100.201" },
     body: JSON.stringify({ name: "Normal User", email: `norm_${Date.now()}@test.com`, password: "password123" })
   });
   const normalToken = sessionCookie(reg);
@@ -594,7 +732,7 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
   let adminToken = "";
   const loginAdmin = await req("/api/auth/login", {
     method: "POST",
-    headers: { "X-Forwarded-For": "198.51.100.200" },
+    headers: { "X-Real-IP": "198.51.100.200" },
     body: JSON.stringify({ name: "Sistem Admin", password: "admin_password_123" })
   });
   if (loginAdmin.status === 200) {
@@ -603,7 +741,7 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
     // Admin henüz yoksa oluşturalım
     const regAdmin = await req("/api/auth/register", {
       method: "POST",
-      headers: { "X-Forwarded-For": "198.51.100.200" },
+      headers: { "X-Real-IP": "198.51.100.200" },
       body: JSON.stringify({ name: "Sistem Admin", email: adminEmail, password: "admin_password_123" })
     });
     adminToken = sessionCookie(regAdmin);

@@ -177,6 +177,7 @@ function render() {
 
   // Boşlukları render et
   $("fillSentence").innerHTML = buildGroupMarkup(group);
+  renderSaveStudyTools();
   if (isCompleted) {
     document.querySelectorAll(".tile-char-input").forEach((input) => {
       input.value = input.dataset.expected;
@@ -196,6 +197,32 @@ function render() {
   // İlk kutuya otomatik odaklan
   const firstTile = document.querySelector(".tile-char-input");
   if (firstTile) firstTile.focus();
+}
+
+async function saveStudyItem(itemType, content = "") {
+  if (!authToken) {
+    showAppNotice("Kaydetmek için giriş yapmalısın.", "error");
+    return;
+  }
+  if (!currentDataFile) return;
+  try {
+    const result = await apiRequest("/api/saved-items", {
+      method: "POST",
+      body: JSON.stringify({ itemType, clipId: currentDataFile, groupIndex: current, content })
+    });
+    const names = { word: "Kelime", sentence: "Cümle", clip: "Klip" };
+    showAppNotice(`${names[itemType]} kaydedildi.`, "success");
+    if (sectionForPath(window.location.pathname) === "profile") loadSavedItems();
+    return result.item;
+  } catch (error) {
+    showAppNotice(error.message || "Kayıt eklenemedi.", "error");
+    return null;
+  }
+}
+
+function renderSaveStudyTools() {
+  const clipButton = $("saveClipBtn");
+  if (clipButton) clipButton.hidden = !authToken;
 }
 
 function renderSidebar() {
@@ -513,9 +540,12 @@ function checkAnswer() {
       }).catch(() => {
         showAppNotice("İlerlemen kaydedilemedi. Bağlantı sağlandığında tekrar dene.");
       });
-      apiRequest('/api/review-items', {
-        method: 'DELETE',
+      apiRequest('/api/review-items/complete', {
+        method: 'POST',
         body: JSON.stringify({ clipId: currentDataFile, groupIndex: current })
+      }).then(() => {
+        loadReviewQueue();
+
       }).catch(() => {});
     }
 
@@ -744,6 +774,10 @@ let globalCatalog = [];
 let currentDataFile = "";
 let libraryQuery = "";
 let libraryLevel = "all";
+let libraryTopic = "all";
+let libraryAccent = "all";
+let libraryDuration = "all";
+let libraryDifficulty = "all";
 let libraryPage = 1;
 const LIBRARY_PAGE_SIZE = 4;
 
@@ -947,18 +981,7 @@ function closeLoginModal() {
 }
 
 function openLoginModal() {
-  if (!loginBackdrop) return;
-  $("profileMenu").hidden = true;
-  $("loginForm").reset();
-  setLoginMode("login");
-  setLoginError("loginEmailError", "");
-  setLoginError("loginPasswordError", "");
-  setLoginError("loginSubmitError", "");
-  $("loginPassword").type = "password";
-  $("toggleLoginPassword").textContent = "Göster";
-  loginBackdrop.classList.add("open");
-  loginBackdrop.setAttribute("aria-hidden", "false");
-  window.setTimeout(() => $("loginName").focus(), 100);
+  window.location.assign("/");
 }
 
 function setLoginMode(mode) {
@@ -980,8 +1003,7 @@ function setLoginMode(mode) {
 }
 
 function openRegisterModal() {
-  openLoginModal();
-  setLoginMode("register");
+  window.location.assign("/?register=1");
 }
 
 async function submitLogin(event) {
@@ -1092,10 +1114,72 @@ async function loadReviewQueue() {
   }
 }
 
+async function loadSavedItems() {
+  const card = $("savedItemsCard");
+  const list = $("savedItemsList");
+  if (!card || !list) return;
+  if (!authToken) {
+    card.hidden = true;
+    return;
+  }
+  try {
+    const { items } = await apiRequest("/api/saved-items");
+    const savedItems = Array.isArray(items) ? items : [];
+    card.hidden = savedItems.length === 0;
+    if (!savedItems.length) return;
+    $("savedItemsCount").textContent = `${savedItems.length} ÖĞE`;
+    const labels = { word: "KELİME", sentence: "CÜMLE", clip: "KLİP" };
+    list.innerHTML = savedItems.map((item) => `
+      <article class="saved-item" data-saved-id="${escapeHtml(item.id)}">
+        <div class="saved-item-topline"><span class="saved-item-type">${labels[item.itemType] || "KAYIT"}</span><span>${escapeHtml(item.clipTitle)}</span></div>
+        <strong>${escapeHtml(item.content)}</strong>
+        ${item.exampleText && item.itemType === "word" ? `<p class="saved-item-example">${escapeHtml(item.exampleText)}</p>` : ""}
+        ${item.reviewStatus ? `<span class="saved-item-review">↻ ${escapeHtml(item.reviewStatus)}</span>` : ""}
+        <div class="saved-item-note-row">
+          <input type="text" maxlength="280" value="${escapeHtml(item.note)}" placeholder="Kısa bir not ekle" aria-label="${escapeHtml(item.content)} için not" />
+          <button type="button" data-save-note>Notu kaydet</button>
+          <button type="button" data-remove-saved aria-label="Kaydı sil">×</button>
+        </div>
+      </article>
+    `).join("");
+    list.querySelectorAll(".saved-item").forEach((entry) => {
+      const id = entry.dataset.savedId;
+      entry.querySelector("[data-save-note]")?.addEventListener("click", async () => {
+        const note = entry.querySelector("input")?.value || "";
+        try {
+          await apiRequest(`/api/saved-items/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ note }) });
+          showAppNotice("Not kaydedildi.", "success");
+        } catch (error) {
+          showAppNotice(error.message || "Not kaydedilemedi.", "error");
+        }
+      });
+      entry.querySelector("[data-remove-saved]")?.addEventListener("click", async () => {
+        try {
+          await apiRequest(`/api/saved-items/${encodeURIComponent(id)}`, { method: "DELETE" });
+          await loadSavedItems();
+        } catch (error) {
+          showAppNotice(error.message || "Kayıt silinemedi.", "error");
+        }
+      });
+    });
+  } catch {
+    card.hidden = true;
+  }
+}
+
 function updateProfileUI() {
   const isAuthenticated = Boolean(authToken && authUser);
   const name = isAuthenticated ? authUser.name : "Misafir";
   const level = isAuthenticated ? authUser.level : "";
+  const dailyMinutes = isAuthenticated ? Number(authUser.dailyMinutes || 10) : 10;
+  const dailyGoal = isAuthenticated ? authUser.learningGoal : "listening";
+  const dailyPlanCopy = {
+    listening: ["Dinleme kulağını geliştir.", "Kısa bir sahneyi dinle, zorlandığın cümleleri tekrar et."],
+    speaking: ["Duyduğunu sesli tekrar et.", "Bir sahne seç, cümleleri durdurup kendi sesinle yeniden söyle."],
+    work: ["İş İngilizcesi için kısa pratik yap.", "Bugün bir sahnedeki doğal ifadeyi seçip notlarına ekle."],
+    travel: ["Seyahat İngilizcesine bir adım yaklaş.", "Bugün günlük bir diyaloğu dinle ve en az bir kalıbı tekrar et."]
+  };
+  const [dailyPlanTitle, dailyPlanDescription] = dailyPlanCopy[dailyGoal] || dailyPlanCopy.listening;
   const language = localStorage.getItem("subscript_language") || "en";
   const flags = { en: "🇬🇧", de: "🇩🇪", fr: "🇫🇷", es: "🇪🇸" };
   const initial = getInitials(name);
@@ -1118,6 +1202,8 @@ function updateProfileUI() {
   if ($("profilePageName")) $("profilePageName").textContent = name;
   if ($("profilePageEmail")) $("profilePageEmail").textContent = isAuthenticated ? authUser.email : "Misafir olarak devam ediyorsun";
   if ($("profilePageLevel")) $("profilePageLevel").textContent = level ? `İngilizce · ${level}` : "Seviye seçilmedi";
+  if ($("profileDailyPlanTitle")) $("profileDailyPlanTitle").textContent = `${dailyMinutes} dakika: ${dailyPlanTitle}`;
+  if ($("profileDailyPlanCopy")) $("profileDailyPlanCopy").textContent = dailyPlanDescription;
   if ($("profileLevel")) $("profileLevel").textContent = level || "Seçilmedi";
   if ($("profileLanguage")) $("profileLanguage").textContent = `${flags[language] || flags.en} İngilizce`;
 }
@@ -1262,6 +1348,7 @@ function showSection(section, updateUrl = true) {
     document.title = "subscript. — Profil";
     updateProfileUI();
     loadUserStats();
+    loadSavedItems();
   }
   if (isSettings) {
     const pageTitles = { account: "Hesap", profile: "Profil", courses: "Kurslar" };
@@ -1359,6 +1446,7 @@ async function ensureLearnView() {
       await loadClip(dataFile);
     }
     learnViewLoaded = true;
+
   })().finally(() => {
     learnViewLoading = null;
   });
@@ -1426,54 +1514,56 @@ function setupNavigation() {
     }
   });
 
-  const handleGoogleLogin = async () => {
+  const setupGoogleLoginButton = async () => {
+    const button = $("googleLoginButton");
+    if (!button) return;
     try {
-      setLoginBusy(true);
-      setLoginError("loginSubmitError", "");
-
-      // 1. Google Client ID yapılandırmasını kontrol et
-      let googleClientId = "";
-      try {
-        const cfg = await apiRequest("/api/config/auth");
-        googleClientId = cfg?.googleClientId || "";
-      } catch {}
-
-      // 2. Client ID tanımlıysa resmi Google Identity Services popup'ını tetikle
-      if (googleClientId && window.google?.accounts?.id) {
-        google.accounts.id.initialize({
-          client_id: googleClientId,
-          callback: async (response) => {
-            try {
-              setLoginBusy(true);
-              const result = await apiRequest("/api/auth/google", {
-                method: "POST",
-                body: JSON.stringify({ credential: response.credential })
-              });
-              authToken = "cookie";
-              authUser = result.user;
-              if (authUser.name) localStorage.setItem("subscript_name", authUser.name);
-              closeLoginModal();
-              updateProfileUI();
-              await loadCatalog();
-            } catch (err) {
-              setLoginError("loginSubmitError", err.message || "Google girişi doğrulanamadı.");
-            } finally {
-              setLoginBusy(false);
-            }
-          }
-        });
-        google.accounts.id.prompt();
-        setLoginBusy(false);
-        return;
+      const cfg = await apiRequest("/api/config/auth");
+      const googleClientId = cfg?.googleClientId || "";
+      if (!googleClientId) return;
+      for (let attempt = 0; attempt < 60 && !window.google?.accounts?.id; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
       }
+      if (!window.google?.accounts?.id) throw new Error("Google giriş hizmeti yüklenemedi.");
 
-      throw new Error("Google ile giriş yapılandırılmamış. Lütfen e-posta ile giriş yapın.");
+      google.accounts.id.initialize({
+        client_id: googleClientId,
+        auto_select: false,
+        callback: async (response) => {
+          try {
+            setLoginBusy(true);
+            const result = await apiRequest("/api/auth/google", {
+              method: "POST",
+              body: JSON.stringify({ credential: response.credential })
+            });
+            authToken = "cookie";
+            authUser = result.user;
+            if (authUser.name) localStorage.setItem("subscript_name", authUser.name);
+            closeLoginModal();
+            updateProfileUI();
+            await loadCatalog();
+          } catch (err) {
+            setLoginError("loginSubmitError", err.message || "Google girişi doğrulanamadı.");
+          } finally {
+            setLoginBusy(false);
+          }
+        }
+      });
+      google.accounts.id.renderButton(button, {
+        type: "standard",
+        theme: "filled_black",
+        size: "large",
+        text: "continue_with",
+        shape: "rectangular",
+        logo_alignment: "center",
+        width: Math.min(400, Math.max(200, Math.round(button.getBoundingClientRect().width))),
+        locale: "tr"
+      });
     } catch (err) {
-      setLoginError("loginSubmitError", err.message || "Giriş işlemi tamamlanamadı.");
-    } finally {
-      setLoginBusy(false);
+      console.error("Google giriş düğmesi hazırlanamadı:", err);
     }
   };
+  setupGoogleLoginButton();
 
   const handleAppleLogin = async () => {
     try {
@@ -1486,7 +1576,6 @@ function setupNavigation() {
     }
   };
 
-  $("googleLoginButton").addEventListener("click", handleGoogleLogin);
   $("appleLoginButton").addEventListener("click", handleAppleLogin);
   document.addEventListener("click", (event) => {
     if (!event.target.closest(".header-profile-wrap")) $("profileMenu").hidden = true;
@@ -1531,7 +1620,7 @@ function setupNavigation() {
     const plan = (authUser?.plan || "free").toUpperCase();
     const badge = $("settingsPlanBadge");
     if (badge) {
-      badge.textContent = plan;
+      badge.textContent = "ÜCRETSİZ";
       badge.style.background = plan === "PRO" ? "#10b981" : "#6366f1";
     }
     const upBtn = $("upgradePlanBtn");
@@ -1720,7 +1809,7 @@ function setupNavigation() {
     });
   }
 
-  // Stripe Pro Yükseltme
+  // Ödeme sağlayıcısı Checkout Form'u
   if ($("upgradePlanBtn")) {
     $("upgradePlanBtn").addEventListener("click", async () => {
       try {
@@ -1731,10 +1820,38 @@ function setupNavigation() {
 
         if (res.url) {
           window.location.href = res.url;
+        } else if (res.htmlContent) {
+          const backdrop = document.createElement("div");
+          backdrop.className = "payment-form-backdrop";
+          backdrop.innerHTML = `<section class="payment-form-card" role="dialog" aria-modal="true" aria-label="Güvenli ödeme"><button type="button" aria-label="Kapat">×</button><div class="iyzico-form-slot"></div></section>`;
+          backdrop.querySelector(".iyzico-form-slot").innerHTML = res.htmlContent;
+          backdrop.querySelector("button")?.addEventListener("click", () => backdrop.remove());
+          document.body.append(backdrop);
         }
       } catch (err) {
         alert("Abonelik hatası: " + err.message);
       }
+    });
+  }
+
+  if ($("billingProfileForm")) {
+    apiRequest("/api/billing-profile").then(({ profile }) => {
+      if (!profile) return;
+      $("billingPhone").value = profile.phone || "";
+      $("billingIdentityNumber").value = profile.identityNumber || "";
+      $("billingCity").value = profile.city || "";
+      $("billingZipCode").value = profile.zipCode || "";
+      $("billingAddress").value = profile.address || "";
+    }).catch(() => {});
+    $("billingProfileForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        await apiRequest("/api/billing-profile", { method: "POST", body: JSON.stringify({
+          phone: $("billingPhone").value, identityNumber: $("billingIdentityNumber").value,
+          city: $("billingCity").value, zipCode: $("billingZipCode").value, address: $("billingAddress").value
+        }) });
+        showAppNotice("Fatura profili kaydedildi.", "success");
+      } catch (error) { showAppNotice(error.message || "Fatura profili kaydedilemedi.", "error"); }
     });
   }
 
@@ -1816,9 +1933,14 @@ function renderLibraryGrid() {
   const filteredCatalog = globalCatalog.filter((item) => {
     const level = String(item.level || "B1").toUpperCase();
     const matchesLevel = libraryLevel === "all" || level === libraryLevel;
+    const duration = Number(item.durationSeconds || 0);
+    const matchesTopic = libraryTopic === "all" || item.topic === libraryTopic;
+    const matchesAccent = libraryAccent === "all" || item.accent === libraryAccent;
+    const matchesDifficulty = libraryDifficulty === "all" || item.difficulty === libraryDifficulty;
+    const matchesDuration = libraryDuration === "all" || (libraryDuration === "short" && duration < 120) || (libraryDuration === "medium" && duration >= 120 && duration <= 240) || (libraryDuration === "long" && duration > 240);
     const matchesQuery = !normalizedQuery ||
-      String(item.title || "").toLowerCase().includes(normalizedQuery);
-    return matchesLevel && matchesQuery;
+      `${item.title || ""} ${item.topic || ""}`.toLowerCase().includes(normalizedQuery);
+    return matchesLevel && matchesTopic && matchesAccent && matchesDifficulty && matchesDuration && matchesQuery;
   });
 
   if (filteredCatalog.length === 0) {
@@ -1854,6 +1976,7 @@ function renderLibraryGrid() {
             <div class="clip-card-meta">
               <span>${item.groupCount || "?"} Parça</span>
               <span>${item.sentenceCount || "?"} Cümle</span>
+              <span>${escapeHtml(item.accent === "british" ? "Britanya" : "Amerikan")} · ${escapeHtml(item.difficulty === "easy" ? "Kolay" : item.difficulty === "hard" ? "Zor" : "Orta")}</span>
             </div>
           </div>
         </button>
@@ -2013,6 +2136,7 @@ async function init() {
   // Event listeners for Library
   if ($("libraryTriggerBtn")) $("libraryTriggerBtn").addEventListener("click", openLibraryModal);
   if ($("changeClipLink")) $("changeClipLink").addEventListener("click", openLibraryModal);
+  if ($("saveClipBtn")) $("saveClipBtn").addEventListener("click", () => saveStudyItem("clip"));
   if ($("closeLibraryBtn")) $("closeLibraryBtn").addEventListener("click", closeLibraryModal);
   if ($("libraryModal")) {
     $("libraryModal").addEventListener("click", (e) => {
@@ -2033,6 +2157,16 @@ async function init() {
       renderLibraryGrid();
     });
   }
+  [["libraryTopicFilter", "libraryTopic"], ["libraryAccentFilter", "libraryAccent"], ["libraryDurationFilter", "libraryDuration"], ["libraryDifficultyFilter", "libraryDifficulty"]].forEach(([id, state]) => {
+    $(id)?.addEventListener("change", (event) => {
+      if (state === "libraryTopic") libraryTopic = event.target.value;
+      if (state === "libraryAccent") libraryAccent = event.target.value;
+      if (state === "libraryDuration") libraryDuration = event.target.value;
+      if (state === "libraryDifficulty") libraryDifficulty = event.target.value;
+      libraryPage = 1;
+      renderLibraryGrid();
+    });
+  });
   if ($("heroStartButton")) {
     $("heroStartButton").addEventListener("click", () => {
       $("mainLayout").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2050,6 +2184,8 @@ async function init() {
 // ─── Sinematik Karşılama & Başlangıç Kütüphanesi ─────────────────────────────
 const LEVEL_RANKS = { "A1": 0, "A2": 1, "B1": 2, "B2": 3, "C1": 4 };
 let cinematicSelectedLevel = "B1";
+let cinematicLearningGoal = "listening";
+let cinematicDailyMinutes = 10;
 
 function setupCinematicOnboarding() {
   const modal = $("cinematicOnboardingModal");
@@ -2066,6 +2202,8 @@ function setupCinematicOnboarding() {
   const favSkipBtn = $("cinematicFavSkipBtn");
   const libBackBtn = $("cinematicLibBackBtn");
   const favInput = $("cinematicFavMediaInput");
+  const goalOptions = document.querySelectorAll("[data-learning-goal]");
+  const minuteOptions = document.querySelectorAll("[data-daily-minutes]");
 
   function setStep(stepNum) {
     if (step1) step1.hidden = stepNum !== 1;
@@ -2095,6 +2233,20 @@ function setupCinematicOnboarding() {
     });
   });
 
+  goalOptions.forEach((option) => {
+    option.addEventListener("click", () => {
+      cinematicLearningGoal = option.dataset.learningGoal || "listening";
+      goalOptions.forEach((item) => item.classList.toggle("active", item === option));
+    });
+  });
+
+  minuteOptions.forEach((option) => {
+    option.addEventListener("click", () => {
+      cinematicDailyMinutes = Number(option.dataset.dailyMinutes) || 10;
+      minuteOptions.forEach((item) => item.classList.toggle("active", item === option));
+    });
+  });
+
   if (levelNextBtn) {
     levelNextBtn.addEventListener("click", () => setStep(2));
   }
@@ -2104,6 +2256,13 @@ function setupCinematicOnboarding() {
 
   async function finishStep2(skipMedia) {
     const favMedia = skipMedia ? "" : (favInput ? favInput.value.trim() : "");
+    try {
+      const preferences = await apiRequest("/api/profile/learning-preferences", {
+        method: "POST",
+        body: JSON.stringify({ learningGoal: cinematicLearningGoal, dailyMinutes: cinematicDailyMinutes })
+      });
+      if (preferences?.user) authUser = preferences.user;
+    } catch {}
     if (favMedia) {
       try {
         apiRequest("/api/profile/favorite-media", {
@@ -2144,6 +2303,18 @@ function openCinematicOnboarding() {
     cinematicSelectedLevel = authUser.level;
     document.querySelectorAll("[data-cinematic-level]").forEach((c) => {
       c.classList.toggle("active", c.dataset.cinematicLevel === authUser.level);
+    });
+  }
+  if (authUser?.learningGoal) {
+    cinematicLearningGoal = authUser.learningGoal;
+    document.querySelectorAll("[data-learning-goal]").forEach((option) => {
+      option.classList.toggle("active", option.dataset.learningGoal === cinematicLearningGoal);
+    });
+  }
+  if (authUser?.dailyMinutes) {
+    cinematicDailyMinutes = authUser.dailyMinutes;
+    document.querySelectorAll("[data-daily-minutes]").forEach((option) => {
+      option.classList.toggle("active", Number(option.dataset.dailyMinutes) === cinematicDailyMinutes);
     });
   }
 }

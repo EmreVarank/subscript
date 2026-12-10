@@ -1,6 +1,6 @@
 // ─── Config & .env Yükleyici ──────────────────────────────────────────────────
 import { createServer } from "node:http";
-import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { extname, join, normalize, relative, resolve } from "node:path";
@@ -46,9 +46,20 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const publicDir = join(root, "public");
 const contentDir = join(root, "content");
 const port = Number(process.env.PORT || 8080);
-const adminEmail = (process.env.ADMIN_EMAIL || "admin@hotmail.com").toLowerCase();
+const adminEmail = (process.env.ADMIN_EMAIL || (process.env.NODE_ENV === "production" ? "" : "admin@hotmail.com")).toLowerCase();
+const isAdmin = (user) => Boolean(adminEmail && user && String(user.email || "").toLowerCase() === adminEmail && (process.env.NODE_ENV !== "production" || user.email_verified));
 const allowedLevels = new Set(["A1", "A2", "B1", "B2", "C1"]);
+const allowedLearningGoals = new Set(["listening", "speaking", "work", "travel"]);
+const allowedDailyMinutes = new Set([5, 10, 15, 20, 30]);
 const allowedCheckoutPlans = new Set(["pro_monthly", "pro_yearly"]);
+const paymentProvider = ["stripe", "iyzico"].includes(process.env.PAYMENT_PROVIDER) ? process.env.PAYMENT_PROVIDER : "iyzico";
+const paymentsEnabled = process.env.PAYMENTS_ENABLED === "true";
+const stripeTrialDays = Math.max(0, Math.min(30, Number(process.env.STRIPE_TRIAL_DAYS || 7)) || 0);
+const planEntitlements = {
+  free: { dailyDistinctClips: 2, savedItems: 25, reviewItems: 20 },
+  pro: { dailyDistinctClips: Infinity, savedItems: Infinity, reviewItems: Infinity }
+};
+const entitlementFor = (user) => planEntitlements[!paymentsEnabled || user?.plan === "pro" ? "pro" : "free"];
 const appUrl = process.env.APP_URL || `http://localhost:${port}`;
 const dataDir = join(root, "data");
 const usersFile = join(dataDir, "users.json");
@@ -85,6 +96,13 @@ database.exec(`
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     expires_at TEXT NOT NULL,
     created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS email_codes (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS password_resets (
@@ -134,10 +152,60 @@ database.exec(`
     word TEXT NOT NULL,
     wrong_count INTEGER NOT NULL DEFAULT 1,
     last_wrong_at TEXT NOT NULL,
+    review_interval_days INTEGER NOT NULL DEFAULT 1,
+    next_review_at TEXT,
     PRIMARY KEY (user_id, clip_id, group_index, word)
   );
   CREATE INDEX IF NOT EXISTS user_review_items_user_idx
     ON user_review_items (user_id, last_wrong_at DESC);
+
+  CREATE TABLE IF NOT EXISTS user_saved_items (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_type TEXT NOT NULL CHECK(item_type IN ('word', 'sentence', 'clip')),
+    clip_id TEXT NOT NULL,
+    group_index INTEGER NOT NULL DEFAULT -1,
+    content TEXT NOT NULL,
+    example_text TEXT,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(user_id, item_type, clip_id, group_index, content)
+  );
+  CREATE INDEX IF NOT EXISTS user_saved_items_user_idx
+    ON user_saved_items (user_id, updated_at DESC);
+
+  CREATE TABLE IF NOT EXISTS user_subscriptions (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    stripe_customer_id TEXT,
+    stripe_subscription_id TEXT,
+    plan TEXT NOT NULL CHECK(plan IN ('pro_monthly', 'pro_yearly')),
+    status TEXT NOT NULL,
+    trial_ends_at TEXT,
+    current_period_end TEXT,
+    cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS user_subscriptions_stripe_subscription_idx
+    ON user_subscriptions (stripe_subscription_id) WHERE stripe_subscription_id IS NOT NULL;
+
+  CREATE TABLE IF NOT EXISTS stripe_webhook_events (
+    event_id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    received_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS user_billing_profiles (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    phone TEXT NOT NULL,
+    identity_number TEXT NOT NULL,
+    address TEXT NOT NULL,
+    city TEXT NOT NULL,
+    zip_code TEXT NOT NULL DEFAULT '',
+    country TEXT NOT NULL DEFAULT 'Türkiye',
+    updated_at TEXT NOT NULL
+  );
 `);
 
 // users tablosuna email_verified, verified_at, plan, daily_clips_used sütunlarını ekle (zaten varsa yoksay)
@@ -150,6 +218,11 @@ try { database.exec("ALTER TABLE users ADD COLUMN avatar_color TEXT NOT NULL DEF
 try { database.exec("ALTER TABLE users ADD COLUMN avatar_style TEXT NOT NULL DEFAULT 'lorelei'"); } catch {}
 try { database.exec("ALTER TABLE users ADD COLUMN avatar_seed TEXT"); } catch {}
 try { database.exec("ALTER TABLE users ADD COLUMN display_name TEXT"); } catch {}
+try { database.exec("ALTER TABLE users ADD COLUMN learning_goal TEXT"); } catch {}
+try { database.exec("ALTER TABLE users ADD COLUMN daily_minutes INTEGER NOT NULL DEFAULT 10"); } catch {}
+try { database.exec("ALTER TABLE user_review_items ADD COLUMN review_interval_days INTEGER NOT NULL DEFAULT 1"); } catch {}
+try { database.exec("ALTER TABLE user_review_items ADD COLUMN next_review_at TEXT"); } catch {}
+database.exec("UPDATE user_review_items SET next_review_at = last_wrong_at WHERE next_review_at IS NULL");
 
 // ─── Yardımcı Fonksiyonlar ────────────────────────────────────────────────────
 const json       = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -215,13 +288,15 @@ const publicUser = ({ password_hash, passwordHash, ...user }) => ({
   ...user,
   createdAt: user.created_at || user.createdAt,
   emailVerified: Boolean(user.email_verified),
-  isAdmin: String(user.email || "").toLowerCase() === adminEmail,
+  isAdmin: isAdmin(user),
   avatarColor: user.avatar_color || user.avatarColor || "violet",
   avatarStyle: user.avatar_style || user.avatarStyle || "lorelei",
   avatarSeed: user.avatar_seed || user.avatarSeed || user.name,
   displayName: user.display_name || user.displayName || user.name,
   plan: user.plan || "free",
-  dailyClipsUsed: user.daily_clips_used || 0
+  dailyClipsUsed: user.daily_clips_used || 0,
+  learningGoal: user.learning_goal || user.learningGoal || null,
+  dailyMinutes: Number(user.daily_minutes || user.dailyMinutes || 10)
 });
 const hashPassword  = (password, salt = randomBytes(16).toString("hex")) =>
   `${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
@@ -262,6 +337,25 @@ function validStripeSignature(rawBody, signatureHeader, secret) {
   return expectedBuffer.length === actualBuffer.length && timingSafeEqual(expectedBuffer, actualBuffer);
 }
 
+async function iyzicoRequest(path, payload) {
+  const apiKey = process.env.IYZICO_API_KEY || "";
+  const secretKey = process.env.IYZICO_SECRET_KEY || "";
+  const baseUrl = process.env.IYZICO_API_URL || "https://sandbox-api.iyzipay.com";
+  if (!apiKey || !secretKey) throw new Error("iyzico API anahtarları yapılandırılmamış.");
+  const body = JSON.stringify(payload);
+  const randomKey = randomBytes(16).toString("hex");
+  const signature = createHmac("sha256", secretKey).update(`${randomKey}${path}${body}`).digest("hex");
+  const authorization = Buffer.from(`apiKey:${apiKey}&randomKey:${randomKey}&signature:${signature}`).toString("base64");
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": `IYZWSv2 ${authorization}`, "x-iyzi-rnd": randomKey },
+    body
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.status === "failure") throw new Error(result.errorMessage || "iyzico ödeme formu oluşturulamadı.");
+  return result;
+}
+
 // ─── Rate Limiter & Arka Plan İş Kuyruğu ───────────────────────────────────────
 const rateLimitMap = new Map(); // key -> { count, windowStart }
 const activeJobs   = new Map(); // jobId -> { id, status, logs, title, url, level }
@@ -283,8 +377,10 @@ function checkRateLimit(key, maxRequests = 10, windowMs = 60_000) {
 }
 
 function getClientIp(req) {
-  return (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown")
-    .split(",")[0].trim();
+  if (process.env.TRUST_PROXY === "1" && req.headers["x-real-ip"]) {
+    return String(req.headers["x-real-ip"]).trim();
+  }
+  return req.socket.remoteAddress || "unknown";
 }
 
 function hasValidRequestOrigin(req) {
@@ -304,6 +400,10 @@ async function sendEmail({ to, subject, html }) {
   const user = process.env.SMTP_USER || "";
   const pass = process.env.SMTP_PASS || "";
   const from = process.env.SMTP_FROM || user || "noreply@subscript.local";
+
+  if (!host && process.env.NODE_ENV === "production") {
+    throw new Error("SMTP yapılandırılmamış.");
+  }
 
   if (!host) {
     console.log(`\n${"─".repeat(60)}`);
@@ -399,6 +499,19 @@ async function sendEmail({ to, subject, html }) {
   });
 }
 
+async function sendVerificationCode(user) {
+  const code = String(randomInt(0, 1000000)).padStart(6, "0");
+  const result = await sendEmail({
+    to: user.email,
+    subject: "subscript. — Doğrulama kodun",
+    html: `<p>Merhaba ${escapeHtml(user.name)},</p><p>Doğrulama kodun: <strong>${code}</strong></p><p>Kod 10 dakika geçerlidir.</p>`
+  });
+  if (result.error || result.timeout) return null;
+  database.prepare(`INSERT OR REPLACE INTO email_codes (user_id, code_hash, expires_at, attempts) VALUES (?, ?, ?, 0)`)
+    .run(user.id, tokenHash(`${user.id}:${code}`), new Date(Date.now() + 10 * 60_000).toISOString());
+  return code;
+}
+
 // ─── Veri Göçü (users.json → SQLite) ─────────────────────────────────────────
 function migrateUsers() {
   const count = database.prepare("SELECT COUNT(*) AS count FROM users").get().count;
@@ -444,7 +557,7 @@ function currentUser(req) {
            users.avatar_color, users.avatar_style, users.avatar_seed, users.display_name
     FROM sessions
     JOIN users ON users.id = sessions.user_id
-    WHERE sessions.token_hash = ? AND sessions.expires_at > ?
+    WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND users.email_verified = 1
   `).get(tokenHash(token), now());
   return session || null;
 }
@@ -686,6 +799,9 @@ async function api(req, res, url) {
 
   // ── POST /api/auth/register ────────────────────────────────────────────────
   if (req.method === "POST" && url.pathname === "/api/auth/register") {
+    if (process.env.NODE_ENV === "production" && !process.env.SMTP_HOST) {
+      return send(res, 503, { error: "Kayıt şu anda kullanılamıyor. Lütfen daha sonra tekrar dene." });
+    }
     // Rate limit: IP başına 10 istek/dakika
     if (!checkRateLimit(`register:${ip}`, 10, 60_000)) {
       return send(res, 429, { error: "Çok fazla istek. Lütfen 1 dakika bekleyiniz." });
@@ -716,24 +832,12 @@ async function api(req, res, url) {
       VALUES (?, ?, ?, ?, ?, ?, 0)
     `).run(userId, name, email, hashPassword(password), null, createdAt);
 
-    // E-posta doğrulama token'ı oluştur
-    const verifyToken = makeToken();
-    database.prepare(`
-      INSERT INTO email_verifications (token, user_id, expires_at, created_at)
-      VALUES (?, ?, ?, ?)
-    `).run(tokenHash(verifyToken), userId, hourExpiry(), createdAt);
-
-    await sendEmail({
-      to: email,
-      subject: "subscript. — E-posta adresini doğrula",
-      html: `<p>Merhaba ${escapeHtml(name)},</p><p>E-posta adresini doğrulamak için tıkla: <a href="${appUrl}/api/auth/verify-email?token=${verifyToken}">Doğrula</a></p><p>Bu link 1 saat geçerlidir.</p>`
-    });
-
-    const sessionToken = createSession(userId);
-    const newUser = database.prepare(
-      "SELECT id, name, email, level, created_at, email_verified, verified_at FROM users WHERE id = ?"
-    ).get(userId);
-    return send(res, 201, { user: publicUser(newUser) }, authCookieHeader(sessionToken));
+    const code = await sendVerificationCode({ id: userId, name, email });
+    if (!code) {
+      database.prepare("DELETE FROM users WHERE id = ?").run(userId);
+      return send(res, 503, { error: "Doğrulama e-postası gönderilemedi. Lütfen tekrar dene." });
+    }
+    return send(res, 201, { verificationRequired: true, name, ...(process.env.NODE_ENV === "test" ? { testCode: code } : {}) });
   }
 
   // ── POST /api/auth/login ───────────────────────────────────────────────────
@@ -748,8 +852,39 @@ async function api(req, res, url) {
     if (!user || !validPassword(String(body.password || ""), user.password_hash)) {
       return send(res, 401, { error: "Kullanıcı adı veya şifre hatalı." });
     }
+    if (!user.email_verified) return send(res, 403, { error: "E-posta adresini doğrulamalısın.", verificationRequired: true });
     const sessionToken = createSession(user.id);
     return send(res, 200, { user: publicUser(user) }, authCookieHeader(sessionToken));
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/auth/verify-code") {
+    if (!checkRateLimit(`verify-code-ip:${ip}`, 30, 60_000)) return send(res, 429, { error: "Çok fazla deneme. Lütfen bekle." });
+    const body = await readBody(req);
+    const user = findUserByName(String(body.name || "").trim());
+    const code = String(body.code || "").trim();
+    if (!user || user.email_verified || !/^\d{6}$/.test(code)) return send(res, 400, { error: "Kod geçersiz veya süresi dolmuş." });
+    const attempt = database.prepare("UPDATE email_codes SET attempts = attempts + 1 WHERE user_id = ? AND expires_at > ? AND attempts < 5")
+      .run(user.id, now());
+    if (!attempt.changes) return send(res, 400, { error: "Kod geçersiz veya süresi dolmuş. Yeni kod iste." });
+    const record = database.prepare("SELECT code_hash FROM email_codes WHERE user_id = ?").get(user.id);
+    if (record.code_hash !== tokenHash(`${user.id}:${code}`)) return send(res, 400, { error: "Kod geçersiz veya süresi dolmuş." });
+    database.prepare("UPDATE users SET email_verified = 1, verified_at = ? WHERE id = ?").run(now(), user.id);
+    database.prepare("DELETE FROM email_codes WHERE user_id = ?").run(user.id);
+    const verifiedUser = findUserByName(user.name);
+    return send(res, 200, { user: publicUser(verifiedUser) }, authCookieHeader(createSession(user.id)));
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/auth/resend-code") {
+    if (!checkRateLimit(`resend-code-ip:${ip}`, 5, 60_000)) return send(res, 429, { error: "Çok fazla istek. Lütfen bekle." });
+    const body = await readBody(req);
+    const user = findUserByName(String(body.name || "").trim());
+    if (!user || !validPassword(String(body.password || ""), user.password_hash) || user.email_verified) {
+      return send(res, 400, { error: "Kullanıcı adı veya şifre geçersiz." });
+    }
+    if (!checkRateLimit(`resend-code-user:${user.id}`, 3, 60 * 60_000)) return send(res, 429, { error: "Kod gönderme sınırına ulaştın." });
+    const code = await sendVerificationCode(user);
+    if (!code) return send(res, 503, { error: "Doğrulama kodu gönderilemedi." });
+    return send(res, 200, { success: true, ...(process.env.NODE_ENV === "test" ? { testCode: code } : {}) });
   }
 
   // ── GET /api/auth/verify-email?token=... ──────────────────────────────────
@@ -876,7 +1011,8 @@ async function api(req, res, url) {
       return send(res, 400, { error: "Geçersiz parça numarası." });
     }
 
-    if (user.plan !== "pro") {
+    const entitlement = entitlementFor(user);
+    if (Number.isFinite(entitlement.dailyDistinctClips)) {
       const usageDate = applicationDate();
       const alreadyUsed = database.prepare(`
         SELECT 1 FROM daily_clip_usage
@@ -887,8 +1023,8 @@ async function api(req, res, url) {
           SELECT COUNT(*) AS count FROM daily_clip_usage
           WHERE user_id = ? AND usage_date = ?
         `).get(user.id, usageDate).count;
-        if (usedCount >= 2) {
-          return send(res, 403, { error: "Ücretsiz planda günlük 2 klip sınırına ulaştın." });
+        if (usedCount >= entitlement.dailyDistinctClips) {
+          return send(res, 403, { error: `Ücretsiz planda günlük ${entitlement.dailyDistinctClips} klip sınırına ulaştın.` });
         }
         database.prepare(`
           INSERT INTO daily_clip_usage (user_id, usage_date, clip_id) VALUES (?, ?, ?)
@@ -964,6 +1100,15 @@ async function api(req, res, url) {
         .map((r) => applicationDate(new Date(r.updated_at)))
     );
     const todayKey = applicationDate();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayKey = applicationDate(yesterday);
+    const lastActiveDate = [...daySet].sort().at(-1) || null;
+    const isReturnDay = Boolean(lastActiveDate && lastActiveDate < yesterdayKey);
+    const dailyGoalMinutes = Number(user.daily_minutes || 10);
+    const todayCompleted = rows.filter((row) => row.completed && applicationDate(new Date(row.updated_at)) === todayKey).length;
+    const todayMinutes = +(todayCompleted * 1.5).toFixed(1);
+    const dailyGoalPercent = Math.min(100, Math.round((todayMinutes / dailyGoalMinutes) * 100));
     const [year, month, day] = todayKey.split("-").map(Number);
     const utcToday = new Date(Date.UTC(year, month - 1, day));
     utcToday.setUTCDate(utcToday.getUTCDate() - ((utcToday.getUTCDay() + 6) % 7));
@@ -990,6 +1135,12 @@ async function api(req, res, url) {
       totalMinutes,
       currentStreak,
       totalPoints,
+      todayCompleted,
+      todayMinutes,
+      dailyGoalMinutes,
+      dailyGoalPercent,
+      lastActiveDate,
+      isReturnDay,
       weeklyActiveDays,
       weeklyGoal,
       lastProgress: lastProgress
@@ -1008,11 +1159,14 @@ async function api(req, res, url) {
     const user = currentUser(req);
     if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
     const items = database.prepare(`
-      SELECT clip_id, group_index, word, wrong_count, last_wrong_at
-      FROM user_review_items WHERE user_id = ?
-      ORDER BY last_wrong_at DESC LIMIT 8
-    `).all(user.id).map((item) => ({
+      SELECT clip_id, group_index, word, wrong_count, last_wrong_at, review_interval_days, next_review_at
+      FROM user_review_items
+      WHERE user_id = ? AND COALESCE(next_review_at, last_wrong_at) <= ?
+      ORDER BY COALESCE(next_review_at, last_wrong_at) ASC LIMIT 8
+    `).all(user.id, now()).map((item) => ({
       ...item,
+      intervalDays: item.review_interval_days || 1,
+      nextReviewAt: item.next_review_at || item.last_wrong_at,
       clipTitle: catalog().find((clip) => clip.id === item.clip_id)?.title || item.clip_id
     }));
     return send(res, 200, { items });
@@ -1032,14 +1186,55 @@ async function api(req, res, url) {
     if (!clip || !Number.isInteger(groupIndex) || groupIndex < 0 || !words.length) return send(res, 400, { error: "Geçerli tekrar verisi gerekli." });
     const clipData = json(resolve(contentDir, clip.dataFile));
     if (!Array.isArray(clipData.groups) || groupIndex >= clipData.groups.length) return send(res, 400, { error: "Geçersiz parça numarası." });
+    const entitlement = entitlementFor(user);
+    const reviewCount = database.prepare("SELECT COUNT(*) AS count FROM user_review_items WHERE user_id = ?").get(user.id).count;
+    const existingWords = database.prepare("SELECT word FROM user_review_items WHERE user_id = ? AND clip_id = ? AND group_index = ?").all(user.id, clipId, groupIndex).map((item) => item.word);
+    const newWords = words.filter((word) => !existingWords.includes(word));
+    if (Number.isFinite(entitlement.reviewItems) && reviewCount + newWords.length > entitlement.reviewItems) {
+      return send(res, 403, { error: `Ücretsiz planda en fazla ${entitlement.reviewItems} tekrar öğesi tutabilirsin. Pro ile sınırsız tekrar kuyruğuna geç.` });
+    }
+    const recordedAt = now();
+    const firstReviewAt = new Date(Date.now() + 86_400_000).toISOString();
     const upsert = database.prepare(`
-      INSERT INTO user_review_items (user_id, clip_id, group_index, word, wrong_count, last_wrong_at)
-      VALUES (?, ?, ?, ?, 1, ?)
+      INSERT INTO user_review_items (user_id, clip_id, group_index, word, wrong_count, last_wrong_at, review_interval_days, next_review_at)
+      VALUES (?, ?, ?, ?, 1, ?, 1, ?)
       ON CONFLICT(user_id, clip_id, group_index, word)
-      DO UPDATE SET wrong_count = wrong_count + 1, last_wrong_at = excluded.last_wrong_at
+      DO UPDATE SET wrong_count = wrong_count + 1,
+        last_wrong_at = excluded.last_wrong_at,
+        review_interval_days = 1,
+        next_review_at = excluded.next_review_at
     `);
-    for (const word of words) upsert.run(user.id, clipId, groupIndex, word, now());
+    for (const word of words) upsert.run(user.id, clipId, groupIndex, word, recordedAt, firstReviewAt);
     return send(res, 200, { success: true, saved: words.length });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/review-items/complete") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    if (!checkRateLimit(`review-complete:${user.id}:${ip}`, 30, 60_000)) return send(res, 429, { error: "Çok fazla tekrar isteği. Lütfen biraz bekle." });
+    const body = await readBody(req);
+    const clipId = String(body.clipId || "").trim();
+    const groupIndex = Number(body.groupIndex);
+    if (!catalog().some((item) => item.id === clipId) || !Number.isInteger(groupIndex) || groupIndex < 0) return send(res, 400, { error: "Geçerli tekrar öğesi gerekli." });
+
+    const reviewItems = database.prepare(`
+      SELECT word, review_interval_days FROM user_review_items
+      WHERE user_id = ? AND clip_id = ? AND group_index = ?
+        AND COALESCE(next_review_at, last_wrong_at) <= ?
+    `).all(user.id, clipId, groupIndex, now());
+    const intervals = [1, 3, 7, 14];
+    const schedule = database.prepare(`
+      UPDATE user_review_items SET review_interval_days = ?, next_review_at = ?
+      WHERE user_id = ? AND clip_id = ? AND group_index = ? AND word = ?
+    `);
+    let longestInterval = 0;
+    for (const item of reviewItems) {
+      const nextInterval = intervals.find((days) => days > Number(item.review_interval_days || 1)) || 14;
+      const nextReviewAt = new Date(Date.now() + nextInterval * 86_400_000).toISOString();
+      schedule.run(nextInterval, nextReviewAt, user.id, clipId, groupIndex, item.word);
+      longestInterval = Math.max(longestInterval, nextInterval);
+    }
+    return send(res, 200, { success: true, scheduled: reviewItems.length, nextReviewInDays: longestInterval || null });
   }
 
   if (req.method === "DELETE" && url.pathname === "/api/review-items") {
@@ -1051,6 +1246,116 @@ async function api(req, res, url) {
     if (!catalog().some((item) => item.id === clipId) || !Number.isInteger(groupIndex) || groupIndex < 0) return send(res, 400, { error: "Geçerli tekrar öğesi gerekli." });
     database.prepare("DELETE FROM user_review_items WHERE user_id = ? AND clip_id = ? AND group_index = ?")
       .run(user.id, clipId, groupIndex);
+    return send(res, 200, { success: true });
+  }
+
+  // ── Kaydedilenler: kelime, cümle ve klipler ───────────────────────────────
+  if (req.method === "GET" && url.pathname === "/api/saved-items") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    const savedItems = database.prepare(`
+      SELECT saved.*, review.review_interval_days, review.next_review_at
+      FROM user_saved_items AS saved
+      LEFT JOIN user_review_items AS review
+        ON saved.item_type = 'word'
+        AND review.user_id = saved.user_id
+        AND review.clip_id = saved.clip_id
+        AND review.group_index = saved.group_index
+        AND review.word = saved.content
+      WHERE saved.user_id = ?
+      ORDER BY saved.updated_at DESC
+      LIMIT 100
+    `).all(user.id).map((item) => {
+      const nextReviewAt = item.next_review_at || null;
+      const millisecondsUntilReview = nextReviewAt ? new Date(nextReviewAt).getTime() - Date.now() : null;
+      const reviewStatus = !nextReviewAt
+        ? null
+        : millisecondsUntilReview <= 0 ? "Şimdi tekrar et" : `${Math.max(1, Math.ceil(millisecondsUntilReview / 86_400_000))} gün sonra tekrar`;
+      return {
+        id: item.id, itemType: item.item_type, clipId: item.clip_id, groupIndex: item.group_index,
+        content: item.content, exampleText: item.example_text || "", note: item.note || "",
+        createdAt: item.created_at, updatedAt: item.updated_at,
+        clipTitle: catalog().find((clip) => clip.id === item.clip_id)?.title || item.clip_id,
+        reviewStatus, nextReviewAt, intervalDays: item.review_interval_days || null
+      };
+    });
+    return send(res, 200, { items: savedItems });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/saved-items") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    if (!checkRateLimit(`saved-items:${user.id}:${ip}`, 40, 60_000)) return send(res, 429, { error: "Çok fazla kayıt isteği. Lütfen biraz bekle." });
+    const body = await readBody(req);
+    const itemType = String(body.itemType || "").trim();
+    const clipId = String(body.clipId || "").trim();
+    const groupIndex = itemType === "clip" ? -1 : Number(body.groupIndex);
+    const clip = catalog().find((item) => item.id === clipId);
+    if (!clip || !new Set(["word", "sentence", "clip"]).has(itemType)) return send(res, 400, { error: "Geçerli bir kayıt türü gerekli." });
+
+    let content = "";
+    let exampleText = "";
+    if (itemType === "clip") {
+      content = clip.title;
+    } else {
+      const clipData = json(resolve(contentDir, clip.dataFile));
+      const group = Array.isArray(clipData.groups) && Number.isInteger(groupIndex) ? clipData.groups[groupIndex] : null;
+      if (!group || !Array.isArray(group.sentences)) return send(res, 400, { error: "Geçerli bir klip parçası gerekli." });
+      const requestedContent = String(body.content || "").trim();
+      if (itemType === "word") {
+        const validWords = new Set(group.sentences.flatMap((sentence) =>
+          (sentence.blankIndexes || []).map((index) => String(sentence.text || "").split(" ")[index] || "")
+        ).map((word) => word.toLowerCase().replace(/[^a-z']/g, "")).filter(Boolean));
+        content = requestedContent.toLowerCase().replace(/[^a-z']/g, "");
+        if (!validWords.has(content)) return send(res, 400, { error: "Bu kelime seçili parçada bulunmuyor." });
+        exampleText = group.sentences.find((sentence) => String(sentence.text || "").toLowerCase().includes(content))?.text || "";
+      } else {
+        const sentence = group.sentences.find((entry) => entry.text === requestedContent);
+        if (!sentence) return send(res, 400, { error: "Bu cümle seçili parçada bulunmuyor." });
+        content = sentence.text;
+        exampleText = sentence.text;
+      }
+    }
+
+    const timestamp = now();
+    const id = randomBytes(16).toString("hex");
+    const existing = database.prepare("SELECT 1 FROM user_saved_items WHERE user_id = ? AND item_type = ? AND clip_id = ? AND group_index = ? AND content = ?").get(user.id, itemType, clipId, groupIndex, content);
+    const entitlement = entitlementFor(user);
+    const savedCount = database.prepare("SELECT COUNT(*) AS count FROM user_saved_items WHERE user_id = ?").get(user.id).count;
+    if (!existing && Number.isFinite(entitlement.savedItems) && savedCount >= entitlement.savedItems) {
+      return send(res, 403, { error: `Ücretsiz planda en fazla ${entitlement.savedItems} kayıt tutabilirsin. Pro ile sınırsız kayda geç.` });
+    }
+    database.prepare(`
+      INSERT INTO user_saved_items (id, user_id, item_type, clip_id, group_index, content, example_text, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, item_type, clip_id, group_index, content)
+      DO UPDATE SET updated_at = excluded.updated_at
+    `).run(id, user.id, itemType, clipId, groupIndex, content, exampleText, timestamp, timestamp);
+    const item = database.prepare(`
+      SELECT id, item_type, content, note FROM user_saved_items
+      WHERE user_id = ? AND item_type = ? AND clip_id = ? AND group_index = ? AND content = ?
+    `).get(user.id, itemType, clipId, groupIndex, content);
+    return send(res, 200, { success: true, item: { id: item.id, itemType: item.item_type, content: item.content, note: item.note || "" } });
+  }
+
+  const savedItemMatch = url.pathname.match(/^\/api\/saved-items\/([a-f0-9]{32})$/);
+  if (savedItemMatch && req.method === "PATCH") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    const body = await readBody(req);
+    const note = String(body.note || "").trim();
+    if (note.length > 280) return send(res, 400, { error: "Not en fazla 280 karakter olabilir." });
+    const result = database.prepare("UPDATE user_saved_items SET note = ?, updated_at = ? WHERE id = ? AND user_id = ?")
+      .run(note, now(), savedItemMatch[1], user.id);
+    if (!result.changes) return send(res, 404, { error: "Kayıt bulunamadı." });
+    return send(res, 200, { success: true, note });
+  }
+
+  if (savedItemMatch && req.method === "DELETE") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    const result = database.prepare("DELETE FROM user_saved_items WHERE id = ? AND user_id = ?").run(savedItemMatch[1], user.id);
+    if (!result.changes) return send(res, 404, { error: "Kayıt bulunamadı." });
     return send(res, 200, { success: true });
   }
 
@@ -1088,6 +1393,28 @@ async function api(req, res, url) {
     return send(res, 200, { user: publicUser(updatedUser) });
   }
 
+  // ── POST /api/profile/learning-preferences ───────────────────────────────
+  if (req.method === "POST" && url.pathname === "/api/profile/learning-preferences") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    if (!checkRateLimit(`learning-preferences:${user.id}:${ip}`, 20, 60_000)) {
+      return send(res, 429, { error: "Çok fazla profil isteği. Lütfen biraz bekleyiniz." });
+    }
+    const body = await readBody(req);
+    const learningGoal = String(body.learningGoal || "").trim();
+    const dailyMinutes = Number(body.dailyMinutes);
+    if (!allowedLearningGoals.has(learningGoal)) {
+      return send(res, 400, { error: "Geçerli bir öğrenme hedefi seçmelisin." });
+    }
+    if (!allowedDailyMinutes.has(dailyMinutes)) {
+      return send(res, 400, { error: "Geçerli bir günlük çalışma süresi seçmelisin." });
+    }
+    database.prepare("UPDATE users SET learning_goal = ?, daily_minutes = ? WHERE id = ?")
+      .run(learningGoal, dailyMinutes, user.id);
+    const updated = database.prepare("SELECT * FROM users WHERE id = ?").get(user.id);
+    return send(res, 200, { success: true, user: publicUser(updated) });
+  }
+
   // ── POST /api/profile/favorite-media ───────────────────────────────────────
   if (req.method === "POST" && url.pathname === "/api/profile/favorite-media") {
     if (!checkRateLimit(`favorite-media:${ip}`, 10, 60_000)) {
@@ -1119,7 +1446,7 @@ async function api(req, res, url) {
   // ── POST /api/admin/clips ─────────────────────────────────────────────────
   if (req.method === "POST" && url.pathname === "/api/admin/clips") {
     const user = currentUser(req);
-    if (!user || user.email !== adminEmail) {
+    if (!isAdmin(user)) {
       return send(res, 403, { error: "Bu işlem yalnızca admin içindir." });
     }
     const body     = await readBody(req);
@@ -1143,7 +1470,7 @@ async function api(req, res, url) {
   // ── DELETE /api/admin/clips/:id ───────────────────────────────────────────
   if (req.method === "DELETE" && url.pathname.startsWith("/api/admin/clips/")) {
     const user = currentUser(req);
-    if (!user || user.email !== adminEmail) {
+    if (!isAdmin(user)) {
       return send(res, 403, { error: "Bu işlem yalnızca admin içindir." });
     }
     const id = decodeURIComponent(url.pathname.slice("/api/admin/clips/".length));
@@ -1159,7 +1486,7 @@ async function api(req, res, url) {
   // ── PUT /api/admin/clips/:id (Cümle & Klip Düzenleme) ──────────────────────
   if (req.method === "PUT" && url.pathname.startsWith("/api/admin/clips/")) {
     const user = currentUser(req);
-    if (!user || user.email !== adminEmail) {
+    if (!isAdmin(user)) {
       return send(res, 403, { error: "Bu işlem yalnızca admin içindir." });
     }
     const id = decodeURIComponent(url.pathname.slice("/api/admin/clips/".length));
@@ -1222,7 +1549,7 @@ async function api(req, res, url) {
   // ── GET /api/admin/overview ───────────────────────────────────────────────
   if (req.method === "GET" && url.pathname === "/api/admin/overview") {
     const user = currentUser(req);
-    if (!user || user.email !== adminEmail) {
+    if (!isAdmin(user)) {
       return send(res, 403, { error: "Yetkisiz erişim." });
     }
     const totalUsers = database.prepare("SELECT COUNT(*) AS count FROM users").get().count;
@@ -1251,6 +1578,29 @@ async function api(req, res, url) {
     return send(res, 200, result);
   }
 
+  if (req.method === "GET" && url.pathname === "/api/billing-profile") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    const profile = database.prepare("SELECT phone, identity_number, address, city, zip_code, country FROM user_billing_profiles WHERE user_id = ?").get(user.id);
+    return send(res, 200, { profile: profile ? { phone: profile.phone, identityNumber: profile.identity_number, address: profile.address, city: profile.city, zipCode: profile.zip_code, country: profile.country } : null });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/billing-profile") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    const body = await readBody(req);
+    const phone = String(body.phone || "").trim();
+    const identityNumber = String(body.identityNumber || "").replace(/\D/g, "");
+    const address = String(body.address || "").trim();
+    const city = String(body.city || "").trim();
+    const zipCode = String(body.zipCode || "").trim();
+    if (!/^\+?90\d{10}$/.test(phone.replace(/[\s()-]/g, "")) || identityNumber.length !== 11 || address.length < 10 || city.length < 2) return send(res, 400, { error: "Telefon, T.C. kimlik no, açık adres ve şehir gerekli." });
+    database.prepare(`INSERT INTO user_billing_profiles (user_id, phone, identity_number, address, city, zip_code, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET phone=excluded.phone, identity_number=excluded.identity_number, address=excluded.address, city=excluded.city, zip_code=excluded.zip_code, updated_at=excluded.updated_at`)
+      .run(user.id, phone, identityNumber, address, city, zipCode, now());
+    return send(res, 200, { success: true });
+  }
+
   // ── GET /api/subscription/plans ───────────────────────────────────────────
   if (req.method === "GET" && url.pathname === "/api/subscription/plans") {
     return send(res, 200, {
@@ -1259,13 +1609,16 @@ async function api(req, res, url) {
           id: "free",
           name: "Ücretsiz",
           price: "0₺",
-          features: ["Günde 2 klip çalışma hakkı", "Temel ipucu desteği", "3 günlük streak takibi"],
+          limits: paymentsEnabled ? planEntitlements.free : { dailyDistinctClips: null, savedItems: null, reviewItems: null },
+          features: paymentsEnabled ? ["Günde 2 klip çalışma hakkı", "Temel ipucu desteği"] : ["Tüm kliplere erişim", "İlerleme ve seri takibi", "Kelime tekrarı ve kaydedilenler"],
           isCurrent: true
         },
         {
           id: "pro_monthly",
           name: "Pro Aylık",
           price: "99₺ / ay",
+          limits: { dailyDistinctClips: null, savedItems: null, reviewItems: null },
+          trialDays: stripeTrialDays,
           features: ["Sınırsız klip & dizi sahnesi", "Gelişmiş AI ses dalgası & yavaşlatma", "Kişisel kelime bankası & SRS tekrarı", "Öncelikli yeni bölüm bildirimleri"],
           badge: "Popüler"
         },
@@ -1273,15 +1626,36 @@ async function api(req, res, url) {
           id: "pro_yearly",
           name: "Pro Yıllık",
           price: "799₺ / yıl",
+          trialDays: stripeTrialDays,
           discount: "%33 Tasarruf",
           features: ["Tüm Pro özellikleri", "2 ay ücretsiz", "İleri CEFR C1/C2 özel klipleri"]
         }
-      ]
+      ].filter((plan) => paymentsEnabled || plan.id === "free")
+    });
+  }
+
+  // ── GET /api/subscription ─────────────────────────────────────────────────
+  if (req.method === "GET" && url.pathname === "/api/subscription") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    const subscription = database.prepare(`
+      SELECT plan, status, trial_ends_at, current_period_end, cancel_at_period_end
+      FROM user_subscriptions WHERE user_id = ?
+    `).get(user.id);
+    return send(res, 200, {
+      subscription: subscription ? {
+        plan: subscription.plan,
+        status: subscription.status,
+        trialEndsAt: subscription.trial_ends_at,
+        currentPeriodEnd: subscription.current_period_end,
+        cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end)
+      } : { plan: "free", status: "inactive", trialEndsAt: null, currentPeriodEnd: null, cancelAtPeriodEnd: false }
     });
   }
 
   // ── POST /api/subscription/create-checkout-session ────────────────────────
   if (req.method === "POST" && url.pathname === "/api/subscription/create-checkout-session") {
+    if (!paymentsEnabled) return send(res, 503, { error: "Ödeme sistemi şu anda kullanılamıyor." });
     const user = currentUser(req);
     if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
     if (!checkRateLimit(`checkout:${user.id}:${ip}`, 10, 60_000)) {
@@ -1292,10 +1666,39 @@ async function api(req, res, url) {
     if (!allowedCheckoutPlans.has(plan)) {
       return send(res, 400, { error: "Geçersiz ödeme planı." });
     }
+    if (paymentProvider === "iyzico") {
+      const profile = database.prepare("SELECT * FROM user_billing_profiles WHERE user_id = ?").get(user.id);
+      const planReferenceCode = plan === "pro_yearly" ? process.env.IYZICO_PLAN_PRO_YEARLY : process.env.IYZICO_PLAN_PRO_MONTHLY;
+      if (!profile) return send(res, 409, { error: "Ödemeye devam etmek için fatura profilini doldurmalısın.", requiresBillingProfile: true });
+      if (!planReferenceCode) return send(res, 503, { error: "iyzico planları henüz yapılandırılmamış." });
+      const nameParts = user.name.trim().split(/\s+/);
+      const customer = {
+        name: nameParts[0] || user.name,
+        surname: nameParts.slice(1).join(" ") || "-",
+        email: user.email,
+        gsmNumber: profile.phone,
+        identityNumber: profile.identity_number,
+        billingAddress: { address: profile.address, zipCode: profile.zip_code, contactName: user.name, city: profile.city, country: profile.country },
+        shippingAddress: { address: profile.address, zipCode: profile.zip_code, contactName: user.name, city: profile.city, country: profile.country }
+      };
+      try {
+        const checkout = await iyzicoRequest("/v2/subscription/checkoutform/initialize", {
+          locale: "tr", callbackUrl: `${appUrl}/settings/account?payment=iyzico`, pricingPlanReferenceCode: planReferenceCode,
+          subscriptionInitialStatus: "ACTIVE", conversationId: user.id, customer
+        });
+        const htmlContent = checkout.checkoutFormContent || checkout.htmlContent || checkout.data?.checkoutFormContent || checkout.data?.htmlContent;
+        if (!htmlContent) return send(res, 502, { error: "iyzico ödeme formu yanıtı eksik." });
+        return send(res, 200, { provider: "iyzico", htmlContent });
+      } catch (error) {
+        return send(res, 502, { error: error.message || "iyzico bağlantı hatası." });
+      }
+    }
     const stripeKey = process.env.STRIPE_SECRET_KEY;
     const priceId = plan === "pro_yearly"
       ? process.env.STRIPE_PRICE_PRO_YEARLY
       : process.env.STRIPE_PRICE_PRO_MONTHLY;
+    const previousSubscription = database.prepare("SELECT trial_ends_at FROM user_subscriptions WHERE user_id = ?").get(user.id);
+    const trialDays = !previousSubscription?.trial_ends_at ? stripeTrialDays : 0;
 
     if (!stripeKey || !priceId) {
       return send(res, 503, {
@@ -1313,9 +1716,15 @@ async function api(req, res, url) {
         "client_reference_id": user.id,
         "metadata[user_id]": user.id,
         "metadata[plan]": plan,
+        "subscription_data[metadata][user_id]": user.id,
+        "subscription_data[metadata][plan]": plan,
         "line_items[0][price]": priceId,
         "line_items[0][quantity]": "1"
       });
+      if (trialDays > 0) {
+        params.set("subscription_data[trial_period_days]", String(trialDays));
+        params.set("payment_method_collection", "always");
+      }
 
       const stripeRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
         method: "POST",
@@ -1330,7 +1739,7 @@ async function api(req, res, url) {
       if (!stripeRes.ok) {
         return send(res, 400, { error: session.error?.message || "Stripe oturumu oluşturulamadı." });
       }
-      return send(res, 200, { url: session.url, simulated: false });
+      return send(res, 200, { url: session.url, simulated: false, trialDays });
     } catch (e) {
       return send(res, 500, { error: "Stripe bağlantı hatası: " + e.message });
     }
@@ -1350,13 +1759,60 @@ async function api(req, res, url) {
     } catch {
       return send(res, 400, { error: "Geçersiz Stripe webhook gövdesi." });
     }
-    if (event.type === "checkout.session.completed" && event.data?.object?.payment_status === "paid") {
-      const session = event.data.object;
-      const userId = String(session.metadata?.user_id || session.client_reference_id || "");
-      const plan = String(session.metadata?.plan || "");
-      if (userId && allowedCheckoutPlans.has(plan)) {
-        database.prepare("UPDATE users SET plan = ? WHERE id = ?").run("pro", userId);
-      }
+    const eventId = String(event.id || createHash("sha256").update(rawBody).digest("hex"));
+    const eventType = String(event.type || "unknown");
+    const logged = database.prepare("INSERT OR IGNORE INTO stripe_webhook_events (event_id, event_type, received_at) VALUES (?, ?, ?)")
+      .run(eventId, eventType, now());
+    if (!logged.changes) return send(res, 200, { received: true, duplicate: true });
+
+    const toIso = (value) => Number.isFinite(Number(value)) && Number(value) > 0
+      ? new Date(Number(value) * 1000).toISOString()
+      : null;
+    const upsertSubscription = ({ userId, plan, status, customerId = null, subscriptionId = null, trialEndsAt = null, periodEndsAt = null, cancelAtPeriodEnd = false }) => {
+      if (!userId || !allowedCheckoutPlans.has(plan)) return false;
+      const paidAccess = status === "active" || status === "trialing";
+      const timestamp = now();
+      database.prepare(`
+        INSERT INTO user_subscriptions (
+          user_id, stripe_customer_id, stripe_subscription_id, plan, status,
+          trial_ends_at, current_period_end, cancel_at_period_end, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          stripe_customer_id = COALESCE(excluded.stripe_customer_id, user_subscriptions.stripe_customer_id),
+          stripe_subscription_id = COALESCE(excluded.stripe_subscription_id, user_subscriptions.stripe_subscription_id),
+          plan = excluded.plan, status = excluded.status,
+          trial_ends_at = COALESCE(excluded.trial_ends_at, user_subscriptions.trial_ends_at),
+          current_period_end = excluded.current_period_end,
+          cancel_at_period_end = excluded.cancel_at_period_end,
+          updated_at = excluded.updated_at
+      `).run(userId, customerId, subscriptionId, plan, status, trialEndsAt, periodEndsAt, cancelAtPeriodEnd ? 1 : 0, timestamp, timestamp);
+      database.prepare("UPDATE users SET plan = ? WHERE id = ?").run(paidAccess ? "pro" : "free", userId);
+      return true;
+    };
+
+    const object = event.data?.object || {};
+    if (eventType === "checkout.session.completed") {
+      const userId = String(object.metadata?.user_id || object.client_reference_id || "");
+      const plan = String(object.metadata?.plan || "");
+      const status = object.payment_status === "paid" ? "active" : "trialing";
+      upsertSubscription({
+        userId, plan, status,
+        customerId: typeof object.customer === "string" ? object.customer : null,
+        subscriptionId: typeof object.subscription === "string" ? object.subscription : null
+      });
+    }
+    if (["customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"].includes(eventType)) {
+      const userId = String(object.metadata?.user_id || "");
+      const plan = String(object.metadata?.plan || "");
+      const status = eventType === "customer.subscription.deleted" ? "canceled" : String(object.status || "incomplete");
+      upsertSubscription({
+        userId, plan, status,
+        customerId: typeof object.customer === "string" ? object.customer : null,
+        subscriptionId: typeof object.id === "string" ? object.id : null,
+        trialEndsAt: toIso(object.trial_end),
+        periodEndsAt: toIso(object.current_period_end),
+        cancelAtPeriodEnd: Boolean(object.cancel_at_period_end)
+      });
     }
     return send(res, 200, { received: true });
   }
@@ -1397,6 +1853,10 @@ async function api(req, res, url) {
     const displayName = String(body.displayName || user.display_name || name).trim();
     if (!displayName || displayName.length > 80) return send(res, 400, { error: "Ad 1-80 karakter arasında olmalı." });
     const emailChanged = email !== user.email;
+    if (emailChanged) {
+      database.prepare("DELETE FROM email_verifications WHERE user_id = ?").run(user.id);
+      database.prepare("DELETE FROM password_resets WHERE user_id = ?").run(user.id);
+    }
     database.prepare("UPDATE users SET name = ?, email = ?, display_name = ?, avatar_color = ?, avatar_style = ?, avatar_seed = ?, email_verified = ?, verified_at = ? WHERE id = ?")
       .run(name, email, displayName, avatarColor, avatarStyle, avatarSeed, emailChanged ? 0 : user.email_verified, emailChanged ? null : user.verified_at, user.id);
     if (emailChanged) {
@@ -1443,7 +1903,7 @@ async function api(req, res, url) {
   // ── POST /api/admin/transcribe ────────────────────────────────────────────
   if (req.method === "POST" && (path === "/api/admin/transcribe" || url.pathname === "/api/admin/transcribe")) {
     const user = currentUser(req);
-    if (!user || user.email !== adminEmail) {
+    if (!isAdmin(user)) {
       return send(res, 403, {
         error: `Yalnızca admin (${adminEmail}) yetkisiyle video işlenebilir. Lütfen bu e-posta ile giriş yapınız.`
       });
@@ -1517,7 +1977,7 @@ async function api(req, res, url) {
   // ── GET /api/admin/jobs/:jobId ────────────────────────────────────────────
   if (req.method === "GET" && (path.startsWith("/api/admin/jobs/") || url.pathname.startsWith("/api/admin/jobs/"))) {
     const user = currentUser(req);
-    if (!user || user.email !== adminEmail) {
+    if (!isAdmin(user)) {
       return send(res, 403, { error: "Yetkisiz erişim." });
     }
     const jobId = (path.startsWith("/api/admin/jobs/") ? path : url.pathname).slice("/api/admin/jobs/".length);
@@ -1534,11 +1994,22 @@ async function api(req, res, url) {
   }
 
   // ── POST /api/auth/google ─────────────────────────────────────────────────
-  if (req.method === "POST" && url.pathname === "/api/auth/google") {
+  if (req.method === "POST" && ["/api/auth/google", "/api/auth/google/redirect"].includes(url.pathname)) {
+    const isRedirect = url.pathname.endsWith("/redirect");
     if (!checkRateLimit(`oauth-google:${ip}`, 10, 60_000)) {
       return send(res, 429, { error: "Çok fazla OAuth isteği. Lütfen biraz bekleyiniz." });
     }
-    const body = await readBody(req);
+    let body;
+    if (isRedirect) {
+      const raw = await readRawBody(req);
+      const fields = new URLSearchParams(raw.toString());
+      const csrfCookie = (req.headers.cookie || "").match(/(?:^|;\s*)g_csrf_token=([^;]+)/)?.[1];
+      const csrfBody = fields.get("g_csrf_token");
+      if (!csrfCookie || !csrfBody || csrfCookie !== csrfBody) return send(res, 403, { error: "Google doğrulama isteği geçersiz." });
+      body = Object.fromEntries(fields);
+    } else {
+      body = await readBody(req);
+    }
     const credential = String(body.credential || "").trim();
 
     if (!credential) {
@@ -1582,6 +2053,10 @@ async function api(req, res, url) {
     }
 
     const sessionToken = createSession(user.id);
+    if (isRedirect) {
+      res.writeHead(303, { Location: "/ogren", ...authCookieHeader(sessionToken) });
+      return res.end();
+    }
     return send(res, 200, { user: publicUser(user) }, authCookieHeader(sessionToken));
   }
 
@@ -1631,6 +2106,21 @@ function staticFile(req, res, url) {
     return res.end(readFileSync(file));
   }
 
+  if (pathname === "/privacy" || pathname === "/privacy.html") {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    return res.end(readFileSync(resolve(publicDir, "./privacy.html")));
+  }
+
+  if (pathname === "/terms" || pathname === "/terms.html") {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    return res.end(readFileSync(resolve(publicDir, "./terms.html")));
+  }
+
+  if (pathname === "/reset-password") {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Referrer-Policy": "no-referrer" });
+    return res.end(readFileSync(resolve(publicDir, "./reset-password.html")));
+  }
+
   // 2. Korumalı Sayfa Rotaları (/ogren, /ayarlar, /settings, /profil, /admin, /index.html vb.)
   // Misafir modundaki (çıkış yapmış veya giriş yapmamış) kullanıcılar SADECE "/" rotasında kalabilir!
   const user = currentUser(req);
@@ -1641,7 +2131,7 @@ function staticFile(req, res, url) {
 
   // 3. Admin Paneli Authorization Kontrolü
   if (pathname === "/admin" || pathname === "/admin.html") {
-    if (user.email !== adminEmail) {
+    if (!isAdmin(user)) {
       res.writeHead(302, { Location: "/ogren" });
       return res.end();
     }

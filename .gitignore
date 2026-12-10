@@ -5,6 +5,31 @@ __pycache__/
 
 # Environments & Virtual Envs
 .env
+.env.*
+!.env.example
+.aws/
+.ssh/
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+*credentials*.json
+client_secret*.json
+.rclone.conf
+rclone.conf
+*.sqlite3
+*.sqlite-*
+*.db
+*.db-*
+.daily-stage/
+.eye-stage/
+.google-stage/
+.placeholder-stage/
+.pricing-stage/
+.remove-save-stage/
+.legal-stage/
 .venv
 env/
 venv/

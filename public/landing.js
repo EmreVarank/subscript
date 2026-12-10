@@ -84,6 +84,28 @@ const landingLoginBtn = document.getElementById("landingLoginBtn");
 const landingGoogleBtn = document.getElementById("landingGoogleBtn");
 
 let authMode = "login"; // "login" | "register"
+const verificationForm = document.getElementById("verificationForm");
+const verificationError = document.getElementById("verificationError");
+const resendCodeBtn = document.getElementById("resendCodeBtn");
+
+let verificationEmail = "";
+
+function showVerification(email = "") {
+  verificationEmail = email;
+  authForm.hidden = true;
+  verificationForm.hidden = false;
+  document.querySelector(".landing-auth-tabs").hidden = true;
+  document.querySelector(".landing-auth-divider").hidden = true;
+  landingGoogleBtn.hidden = true;
+  document.getElementById("landingAuthFooter").hidden = true;
+  authModalTitle.textContent = "E-postanı doğrula.";
+  authModalSubtitle.textContent = verificationEmail
+    ? `${verificationEmail} adresine gönderdiğimiz 6 haneli kodu gir.`
+    : "E-postana gönderdiğimiz 6 haneli kodu gir.";
+  verificationError.classList.remove("visible");
+  document.getElementById("verificationCode").value = "";
+  document.getElementById("verificationCode").focus();
+}
 
 let landingAuthenticated = false;
 
@@ -228,6 +250,12 @@ function setAuthBusy(busy) {
 
 function setAuthMode(mode) {
   authMode = mode;
+  if (verificationForm) verificationForm.hidden = true;
+  if (authForm) authForm.hidden = false;
+  document.querySelector(".landing-auth-tabs").hidden = false;
+  document.querySelector(".landing-auth-divider").hidden = false;
+  if (landingGoogleBtn) landingGoogleBtn.hidden = false;
+  document.getElementById("landingAuthFooter").hidden = false;
   const isRegister = mode === "register";
 
   if (tabLogin) tabLogin.classList.toggle("active", !isRegister);
@@ -235,6 +263,8 @@ function setAuthMode(mode) {
   if (groupName) groupName.hidden = false;
   const groupEmail = document.getElementById("groupEmail");
   if (groupEmail) groupEmail.hidden = !isRegister;
+  const forgotPasswordLink = document.getElementById("forgotPasswordLink");
+  if (forgotPasswordLink) forgotPasswordLink.hidden = isRegister;
 
   if (authModalTitle) {
     authModalTitle.textContent = isRegister ? "Kendi hesabını oluştur." : "Kaldığın yerden devam et.";
@@ -265,7 +295,10 @@ function openAuthModal(mode = "login") {
   if (authForm) authForm.reset();
   setAuthMode(mode);
   if (inputPassword) inputPassword.type = "password";
-  if (togglePasswordBtn) togglePasswordBtn.textContent = "Göster";
+  if (togglePasswordBtn) {
+    togglePasswordBtn.setAttribute("aria-label", "Şifreyi göster");
+    togglePasswordBtn.setAttribute("aria-pressed", "false");
+  }
 
   authBackdrop.classList.add("open");
   authBackdrop.setAttribute("aria-hidden", "false");
@@ -301,7 +334,57 @@ if (togglePasswordBtn && inputPassword) {
   togglePasswordBtn.addEventListener("click", () => {
     const isPass = inputPassword.type === "password";
     inputPassword.type = isPass ? "text" : "password";
-    togglePasswordBtn.textContent = isPass ? "Gizle" : "Göster";
+    togglePasswordBtn.setAttribute("aria-label", isPass ? "Şifreyi gizle" : "Şifreyi göster");
+    togglePasswordBtn.setAttribute("aria-pressed", String(isPass));
+  });
+}
+
+if (verificationForm) {
+  verificationForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = verificationForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    verificationError.classList.remove("visible");
+    try {
+      const response = await fetch("/api/auth/verify-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: inputName.value.trim(), code: document.getElementById("verificationCode").value.trim() })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Doğrulama başarısız.");
+      if (data.user?.name) localStorage.setItem("subscript_name", data.user.name);
+      window.location.href = "/ogren";
+    } catch (error) {
+      verificationError.textContent = error.message || "Doğrulama başarısız.";
+      verificationError.classList.add("visible");
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+if (resendCodeBtn) {
+  resendCodeBtn.addEventListener("click", async () => {
+    resendCodeBtn.disabled = true;
+    verificationError.classList.remove("visible");
+    try {
+      const response = await fetch("/api/auth/resend-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: inputName.value.trim(), password: inputPassword.value })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Kod gönderilemedi.");
+      authModalSubtitle.textContent = verificationEmail
+        ? `Yeni kod ${verificationEmail} adresine gönderildi.`
+        : "Yeni kod e-posta adresine gönderildi.";
+    } catch (error) {
+      verificationError.textContent = error.message || "Kod gönderilemedi.";
+      verificationError.classList.add("visible");
+    } finally {
+      resendCodeBtn.disabled = false;
+    }
   });
 }
 
@@ -358,7 +441,14 @@ if (authForm) {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.verificationRequired) { showVerification(); return; }
         throw new Error(data.error || "İşlem tamamlanamadı. Lütfen tekrar deneyin.");
+      }
+
+      if (data.verificationRequired) {
+        sessionStorage.setItem("subscript_is_new_user", "1");
+        showVerification(email);
+        return;
       }
 
       if (data.user?.name) {
@@ -388,56 +478,62 @@ if (authForm) {
   });
 }
 
-// Google Girişi
-if (landingGoogleBtn) {
-  landingGoogleBtn.addEventListener("click", async () => {
-    setAuthSubmitError("");
-    setAuthBusy(true);
+// Google Sign-In düğmesi One Tap bildirimi yerine hesap seçimi penceresi açar.
+async function setupLandingGoogleButton() {
+  if (!landingGoogleBtn) return;
+  try {
+    const cfgRes = await fetch("/api/config/auth");
+    const cfg = cfgRes.ok ? await cfgRes.json() : null;
+    const googleClientId = cfg?.googleClientId || "";
+    if (!googleClientId) return;
 
-    try {
-      let googleClientId = "";
-      try {
-        const cfgRes = await fetch("/api/config/auth");
-        if (cfgRes.ok) {
-          const cfg = await cfgRes.json();
-          googleClientId = cfg?.googleClientId || "";
-        }
-      } catch {}
-
-      if (googleClientId && window.google?.accounts?.id) {
-        google.accounts.id.initialize({
-          client_id: googleClientId,
-          callback: async (response) => {
-            try {
-              setAuthBusy(true);
-              const gRes = await fetch("/api/auth/google", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ credential: response.credential })
-              });
-              const gData = await gRes.json();
-              if (!gRes.ok) throw new Error(gData.error || "Google girişi başarısız.");
-
-              if (gData.user?.name) localStorage.setItem("subscript_name", gData.user.name);
-              localStorage.setItem("subscript_onboarding_seen", "1");
-              window.location.href = "/ogren";
-            } catch (err) {
-              setAuthSubmitError(err.message);
-            } finally {
-              setAuthBusy(false);
-            }
-          }
-        });
-        google.accounts.id.prompt();
-        setAuthBusy(false);
-        return;
-      }
-
-      throw new Error("Google ile giriş henüz yapılandırılmamış. Lütfen e-posta ile giriş yapın.");
-    } catch (err) {
-      setAuthSubmitError(err.message || "Google girişi başlatılamadı.");
-    } finally {
-      setAuthBusy(false);
+    for (let attempt = 0; attempt < 60 && !window.google?.accounts?.id; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
     }
-  });
+    if (!window.google?.accounts?.id) throw new Error("Google giriş hizmeti yüklenemedi.");
+
+    google.accounts.id.initialize({
+      client_id: googleClientId,
+      auto_select: false,
+      ux_mode: "redirect",
+      login_uri: `${window.location.origin}/api/auth/google/redirect`,
+      callback: async (response) => {
+        try {
+          setAuthBusy(true);
+          const gRes = await fetch("/api/auth/google", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ credential: response.credential })
+          });
+          const gData = await gRes.json();
+          if (!gRes.ok) throw new Error(gData.error || "Google girişi başarısız.");
+          if (gData.user?.name) localStorage.setItem("subscript_name", gData.user.name);
+          localStorage.setItem("subscript_onboarding_seen", "1");
+          window.location.href = "/ogren";
+        } catch (err) {
+          setAuthSubmitError(err.message || "Google girişi başarısız.");
+        } finally {
+          setAuthBusy(false);
+        }
+      }
+    });
+    google.accounts.id.renderButton(landingGoogleBtn, {
+      type: "standard",
+      theme: "filled_black",
+      size: "large",
+      text: "continue_with",
+      shape: "rectangular",
+      logo_alignment: "center",
+      width: Math.min(400, Math.max(220, Math.round(landingGoogleBtn.getBoundingClientRect().width))),
+      locale: "tr"
+    });
+  } catch (err) {
+    console.error("Google giriş düğmesi hazırlanamadı:", err);
+  }
+}
+setupLandingGoogleButton();
+
+if (new URLSearchParams(window.location.search).has("register")) {
+  openAuthModal("register");
+  history.replaceState(null, "", "/");
 }

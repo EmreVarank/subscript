@@ -18,7 +18,7 @@ RUN npm install --omit=dev --ignore-scripts
 COPY . .
 
 # Kalıcı veri dizinini oluştur
-RUN mkdir -p /app/data
+RUN mkdir -p /app/data && chown -R node:node /app/data /app/content && chmod -R a+rX /app/public
 
 # Non-root kullanıcı ile çalıştır
 USER node

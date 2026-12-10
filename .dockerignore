@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+.venv
+.vscode
+.screenrove
+outputs
+data
+__pycache__
+*.sqlite

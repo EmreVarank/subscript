@@ -103,6 +103,14 @@ GET    /api/admin/jobs/:jobId
 
 Transkripsiyon ve YouTube işleme normal kullanıcı akışının parçası değildir; yerel admin ortamında çalıştırılmalıdır.
 
+## Ödeme sağlayıcısı yapılandırması
+
+Türkiye için varsayılan sağlayıcı iyzico'dur. `.env.example` içindeki
+`IYZICO_API_KEY`, `IYZICO_SECRET_KEY` ve aylık/yıllık plan referanslarını gir;
+iyzico panelinde Abonelik eklentisini ve webhook bildirimini etkinleştir. Checkout
+Form, kullanıcının ayarlardaki fatura profili tamamlandıktan sonra açılır. Stripe
+değişkenleri yalnızca `PAYMENT_PROVIDER=stripe` seçildiğinde gereklidir.
+
 ## Veri ve içerik
 
 - Kullanıcı ve oturum verileri: `data/subscript.sqlite`

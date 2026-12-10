@@ -26,6 +26,9 @@ jobs:
       - name: Verify package.json validity
         run: node -e "JSON.parse(require('fs').readFileSync('package.json', 'utf8'))"
 
+      - name: Run tests
+        run: npm test
+
       - name: Test Server Startup & Health
         run: |
           node src/server.js &
