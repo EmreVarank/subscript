@@ -10,7 +10,7 @@
     "build:agentation": "esbuild src/agentation.js --bundle --format=iife --platform=browser --outfile=public/agentation.js",
     "start": "npm run build:agentation && node --watch src/server.js",
     "dev": "npm run build:agentation && node --watch src/server.js",
-    "test": "node --test test/runner.test.js"
+    "test": "node --test test/*.test.js"
   },
   "devDependencies": {
     "agentation": "^3.1.2",

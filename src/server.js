@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { connect as tlsConnect } from "node:tls";
 import { connect as netConnect } from "node:net";
 import { spawn } from "node:child_process";
+import { buildExerciseGroups } from "./exercise-quality.js";
 
 // .env dosyasını oku ve process.env'e yükle (sadece set olmayan key'ler için)
 (function loadEnv() {
@@ -590,6 +591,49 @@ function findUserByName(name) {
 function catalog() {
   return json(join(contentDir, "clips.json"));
 }
+
+// Pin editorial exclusions to the source video and timestamps so replacing a clip
+// does not accidentally hide unrelated content. Raw files/indices are untouched.
+const editorialExerciseExclusions = {
+  "the-office": { youtubeId: "gO8N3L_aERg", times: [100.82, 139.54, 259.04] },
+  "hello-clarice": { youtubeId: "afHQE1LlAfo", times: [193.75, 202.87, 229.12] }
+};
+
+function rawClipData(item) {
+  const file = resolve(contentDir, item.dataFile);
+  if (relative(contentDir, file).startsWith("..") || !existsSync(file)) return null;
+  return json(file);
+}
+
+function exerciseGroups(item, data) {
+  const override = editorialExerciseExclusions[item.id];
+  const excludeStartTimes = override && override.youtubeId === item.youtubeId ? override.times : [];
+  return buildExerciseGroups(data?.groups ?? [], { excludeStartTimes });
+}
+
+function playableExerciseGroups(item, data) {
+  return exerciseGroups(item, data)
+    .map(({ exerciseExcluded, exerciseExclusionReason, ...group }, sourceGroupIndex) =>
+      exerciseExcluded ? null : { ...group, sourceGroupIndex })
+    .filter(Boolean);
+}
+
+function practiceCatalog() {
+  return catalog().flatMap((item) => {
+    const groups = playableExerciseGroups(item, rawClipData(item));
+    return groups.length ? [{ ...item, groupCount: groups.length,
+      sentenceCount: groups.reduce((sum, group) => sum + group.sentences.length, 0) }] : [];
+  });
+}
+
+const practiceWordKey = (word) => String(word ?? "").normalize("NFKC").toLowerCase()
+  .replace(/[’‘]/gu, "'").replace(/[^\p{L}']/gu, "");
+
+function practiceTargetWords(group) {
+  return new Set(group.sentences.flatMap((sentence) =>
+    (sentence.blankIndexes || []).map((index) => String(sentence.text || "").split(" ")[index] || "")
+  ).map(practiceWordKey).filter(Boolean));
+}
 function validateClipMetadata(body) {
   const id = String(body.id || "").trim();
   const title = String(body.title || "").trim();
@@ -630,6 +674,9 @@ function validateGroups(groups) {
         || sentence.blankIndexes.some((index) => !Number.isInteger(index) || index < 0)) {
         return "Geçersiz cümle yapısı.";
       }
+    }
+    if (group.excludeFromPractice !== undefined && typeof group.excludeFromPractice !== "boolean") {
+      return "Alıştırmadan çıkarma seçeneği geçersiz.";
     }
   }
   return null;
@@ -738,7 +785,7 @@ async function api(req, res, url) {
   if (req.method === "GET" && url.pathname === "/api/clips") {
     const user = currentUser(req);
     return send(res, 200, {
-      clips: catalog(),
+      clips: practiceCatalog(),
       user: user ? publicUser(user) : null
     });
   }
@@ -748,9 +795,18 @@ async function api(req, res, url) {
     const id   = decodeURIComponent(url.pathname.slice("/api/clips/".length));
     const item = catalog().find((clip) => clip.id === id);
     if (!item) return send(res, 404, { error: "Klip bulunamadı." });
-    const file = resolve(contentDir, item.dataFile);
-    if (relative(contentDir, file).startsWith("..")) return send(res, 400, { error: "Geçersiz klip yolu." });
-    return send(res, 200, json(file));
+    const data = rawClipData(item);
+    if (!data) return send(res, 404, { error: "Klip verisi bulunamadı." });
+    if (url.searchParams.get("raw") === "1") {
+      if (!isAdmin(currentUser(req))) return send(res, 403, { error: "Bu işlem yalnızca admin içindir." });
+      const exercisePreview = exerciseGroups(item, data).map((group) => ({
+        excluded: group.exerciseExcluded,
+        reason: group.exerciseExclusionReason,
+        blanks: group.sentences.map((sentence) => sentence.blankIndexes)
+      }));
+      return send(res, 200, { ...data, exercisePreview });
+    }
+    return send(res, 200, { ...data, groups: playableExerciseGroups(item, data) });
   }
 
   // ── GET /api/me ────────────────────────────────────────────────────────────
@@ -1128,6 +1184,8 @@ async function api(req, res, url) {
     const lastClip = lastProgress
       ? catalog().find((clip) => clip.id === lastProgress.clip_id)
       : null;
+    const lastDisplayIndex = lastClip ? playableExerciseGroups(lastClip, rawClipData(lastClip))
+      .findIndex((group) => group.sourceGroupIndex === lastProgress.group_index) : -1;
 
     return send(res, 200, {
       totalCompleted,
@@ -1148,6 +1206,7 @@ async function api(req, res, url) {
             clipId: lastProgress.clip_id,
             clipTitle: lastClip?.title || lastProgress.clip_id,
             groupIndex: lastProgress.group_index,
+            displayGroupNumber: lastDisplayIndex < 0 ? null : lastDisplayIndex + 1,
             updatedAt: lastProgress.updated_at
           }
         : null
@@ -1158,17 +1217,29 @@ async function api(req, res, url) {
   if (req.method === "GET" && url.pathname === "/api/review-items") {
     const user = currentUser(req);
     if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
-    const items = database.prepare(`
+    const clips = new Map(catalog().map((clip) => [clip.id, clip]));
+    const groupsByClip = new Map();
+    const pending = database.prepare(`
       SELECT clip_id, group_index, word, wrong_count, last_wrong_at, review_interval_days, next_review_at
       FROM user_review_items
       WHERE user_id = ? AND COALESCE(next_review_at, last_wrong_at) <= ?
-      ORDER BY COALESCE(next_review_at, last_wrong_at) ASC LIMIT 8
-    `).all(user.id, now()).map((item) => ({
-      ...item,
-      intervalDays: item.review_interval_days || 1,
-      nextReviewAt: item.next_review_at || item.last_wrong_at,
-      clipTitle: catalog().find((clip) => clip.id === item.clip_id)?.title || item.clip_id
-    }));
+      ORDER BY COALESCE(next_review_at, last_wrong_at) ASC
+    `).iterate(user.id, now());
+    const items = [];
+    for (const item of pending) {
+      const clip = clips.get(item.clip_id);
+      if (!clip) continue;
+      if (!groupsByClip.has(clip.id)) groupsByClip.set(clip.id, playableExerciseGroups(clip, rawClipData(clip)));
+      const groups = groupsByClip.get(clip.id);
+      const index = groups.findIndex((group) => group.sourceGroupIndex === item.group_index);
+      if (index < 0) continue;
+      const targetKey = practiceWordKey(item.word);
+      if (![...practiceTargetWords(groups[index])].some((word) =>
+        word === targetKey || word.replace(/'/g, "") === targetKey)) continue;
+      items.push({ ...item, displayGroupNumber: index + 1, intervalDays: item.review_interval_days || 1,
+        nextReviewAt: item.next_review_at || item.last_wrong_at, clipTitle: clip.title });
+      if (items.length === 8) break;
+    }
     return send(res, 200, { items });
   }
 
@@ -1181,7 +1252,7 @@ async function api(req, res, url) {
     const groupIndex = Number(body.groupIndex);
     const clip = catalog().find((item) => item.id === clipId);
     const words = [...new Set((Array.isArray(body.words) ? body.words : [])
-      .map((word) => String(word || "").toLowerCase().replace(/[^a-z']/g, "").trim())
+      .map(practiceWordKey)
       .filter((word) => word.length > 0 && word.length <= 40))].slice(0, 12);
     if (!clip || !Number.isInteger(groupIndex) || groupIndex < 0 || !words.length) return send(res, 400, { error: "Geçerli tekrar verisi gerekli." });
     const clipData = json(resolve(contentDir, clip.dataFile));
@@ -1299,16 +1370,15 @@ async function api(req, res, url) {
       content = clip.title;
     } else {
       const clipData = json(resolve(contentDir, clip.dataFile));
-      const group = Array.isArray(clipData.groups) && Number.isInteger(groupIndex) ? clipData.groups[groupIndex] : null;
+      const group = Number.isInteger(groupIndex) ? exerciseGroups(clip, clipData)[groupIndex] : null;
       if (!group || !Array.isArray(group.sentences)) return send(res, 400, { error: "Geçerli bir klip parçası gerekli." });
       const requestedContent = String(body.content || "").trim();
       if (itemType === "word") {
-        const validWords = new Set(group.sentences.flatMap((sentence) =>
-          (sentence.blankIndexes || []).map((index) => String(sentence.text || "").split(" ")[index] || "")
-        ).map((word) => word.toLowerCase().replace(/[^a-z']/g, "")).filter(Boolean));
-        content = requestedContent.toLowerCase().replace(/[^a-z']/g, "");
+        const validWords = practiceTargetWords(group);
+        content = practiceWordKey(requestedContent);
         if (!validWords.has(content)) return send(res, 400, { error: "Bu kelime seçili parçada bulunmuyor." });
-        exampleText = group.sentences.find((sentence) => String(sentence.text || "").toLowerCase().includes(content))?.text || "";
+        exampleText = group.sentences.find((sentence) =>
+          String(sentence.text || "").split(" ").some((word) => practiceWordKey(word) === content))?.text || "";
       } else {
         const sentence = group.sentences.find((entry) => entry.text === requestedContent);
         if (!sentence) return send(res, 400, { error: "Bu cümle seçili parçada bulunmuyor." });
@@ -1365,7 +1435,7 @@ async function api(req, res, url) {
     if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
     const exclude = String(url.searchParams.get("exclude") || "");
     const started = new Set(database.prepare("SELECT DISTINCT clip_id FROM user_progress WHERE user_id = ? AND completed = 1").all(user.id).map((row) => row.clip_id));
-    const available = catalog().filter((clip) => clip.id !== exclude);
+    const available = practiceCatalog().filter((clip) => clip.id !== exclude);
     const matchingLevel = available.filter((clip) => clip.level === user.level);
     const pool = matchingLevel.length ? matchingLevel : available;
     const recommendation = pool.find((clip) => !started.has(clip.id)) || pool[0] || null;
@@ -1509,6 +1579,10 @@ async function api(req, res, url) {
     if (body.groups !== undefined) {
       const groupsError = validateGroups(body.groups);
       if (groupsError) return send(res, 400, { error: groupsError });
+      if (body.groups.length !== existingData.groups.length || body.groups.some((group, index) =>
+        group.start !== existingData.groups[index].start || group.end !== existingData.groups[index].end)) {
+        return send(res, 400, { error: "İlerlemeyi korumak için parça sırası ve zamanları değiştirilemez; bunun yerine alıştırmadan çıkarın." });
+      }
     }
 
     if (Array.isArray(body.groups)) {
