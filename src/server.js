@@ -125,6 +125,13 @@ database.exec(`
     UNIQUE(user_id, clip_id, group_index)
   );
 
+  CREATE TABLE IF NOT EXISTS user_clip_progress_resets (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    clip_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    PRIMARY KEY (user_id, clip_id)
+  );
+
   CREATE TABLE IF NOT EXISTS rate_limits (
     key TEXT PRIMARY KEY,
     count INTEGER NOT NULL DEFAULT 0,
@@ -721,6 +728,11 @@ async function lookupWord(rawWord) {
   return { word, meaning: "bağlamdan çıkarınız", source: "fallback" };
 }
 
+function clipProgressRevision(userId, clipId) {
+  return database.prepare("SELECT revision FROM user_clip_progress_resets WHERE user_id = ? AND clip_id = ?")
+    .get(userId, clipId)?.revision ?? 0;
+}
+
 // ─── API Router ───────────────────────────────────────────────────────────────
 async function api(req, res, url) {
   const ip = getClientIp(req);
@@ -1011,6 +1023,11 @@ async function api(req, res, url) {
       return send(res, 400, { error: "Geçersiz parça numarası." });
     }
 
+    const progressRevision = body.progressRevision ?? 0;
+    if (progressRevision !== clipProgressRevision(user.id, clipId)) {
+      return send(res, 409, { error: "Bu klibin ilerlemesi sıfırlandı. Yeniden çalışmak için klibi tekrar aç." });
+    }
+
     const entitlement = entitlementFor(user);
     if (Number.isFinite(entitlement.dailyDistinctClips)) {
       const usageDate = applicationDate();
@@ -1054,20 +1071,48 @@ async function api(req, res, url) {
     return send(res, 200, { success: true });
   }
 
-  // ── GET /api/progress/:clipId ──────────────────────────────────────────────
-  if (req.method === "GET" && url.pathname.startsWith("/api/progress/")) {
+  // ── GET & DELETE /api/progress/:clipId ──────────────────────────────────────
+  if (["GET", "DELETE"].includes(req.method) && /^\/api\/progress\/[^/]+$/.test(path)) {
     const user = currentUser(req);
     if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
 
-    const clipId = decodeURIComponent(url.pathname.slice("/api/progress/".length));
-    const rows   = database.prepare(`
+    let clipId;
+    try {
+      clipId = decodeURIComponent(path.slice("/api/progress/".length));
+    } catch {
+      return send(res, 400, { error: "Geçersiz klip kimliği." });
+    }
+    if (req.method === "DELETE") {
+      if (!catalog().some((clip) => clip.id === clipId)) {
+        return send(res, 404, { error: "Klip bulunamadı." });
+      }
+      database.exec("BEGIN IMMEDIATE");
+      let progressRevision;
+      try {
+        progressRevision = database.prepare(`
+          INSERT INTO user_clip_progress_resets (user_id, clip_id, revision)
+          VALUES (?, ?, 1)
+          ON CONFLICT(user_id, clip_id) DO UPDATE SET revision = revision + 1
+          RETURNING revision
+        `).get(user.id, clipId).revision;
+        database.prepare("DELETE FROM user_progress WHERE user_id = ? AND clip_id = ?")
+          .run(user.id, clipId);
+        database.exec("COMMIT");
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
+      return send(res, 200, { success: true, progressRevision });
+    }
+
+    const rows = database.prepare(`
       SELECT group_index, completed, first_try, attempts, updated_at
       FROM user_progress
       WHERE user_id = ? AND clip_id = ?
       ORDER BY group_index ASC
     `).all(user.id, clipId);
 
-    return send(res, 200, { progress: rows });
+    return send(res, 200, { progress: rows, progressRevision: clipProgressRevision(user.id, clipId) });
   }
 
   // ── GET /api/stats ────────────────────────────────────────────────────────

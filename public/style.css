@@ -889,6 +889,7 @@ body.dark-theme .profile-card {
 }
 .title-with-switch {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
@@ -1199,6 +1200,8 @@ body.dark-theme .profile-card {
   box-shadow: 0 4px 14px var(--orange-glow);
   transform: translateY(-2px);
 }
+
+.tile-char-input.is-hinted { outline: 1px dashed currentColor; outline-offset: -4px; }
 
 /* Tile Doğru / Yanlış animasyonları */
 .word-tiles-group.is-correct .tile-char-input {
@@ -3247,6 +3250,23 @@ body.dark-theme .side-nav-footer {
 .save-item-button { border: 1px solid var(--line); border-radius: 8px; background: var(--bg-card); color: var(--green); cursor: pointer; font: 700 11px "Sofia Sans", sans-serif; padding: 7px 10px; transition: background .16s ease, border-color .16s ease, color .16s ease; }
 .save-item-button:hover { background: rgba(72, 116, 103, .12); border-color: var(--green); }
 .save-item-button:disabled { cursor: not-allowed; opacity: .55; }
+.reset-clip-progress-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--ink);
+  cursor: pointer;
+  font: 700 12px "Sofia Sans", sans-serif;
+}
+.reset-clip-progress-button:hover:not(:disabled) { border-color: var(--ink); }
+.reset-clip-progress-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.reset-clip-progress-button:disabled { cursor: not-allowed; opacity: .6; }
 .save-clip-button { margin-left: 6px; }
 .save-study-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--bg-surface) 88%, var(--green)); color: var(--muted); font: 700 11px "Sofia Sans", sans-serif; }
 .save-study-actions, .save-word-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }

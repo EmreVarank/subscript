@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/style.css?v=5" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
@@ -613,6 +613,10 @@
               <h1 id="clipTitle">Yükleniyor…</h1>
               <button type="button" class="change-clip-link" id="changeClipLink">Değiştir ▾</button>
               <button type="button" class="save-item-button save-clip-button" id="saveClipBtn" aria-label="Klibi kaydet">Klibi kaydet</button>
+              <button type="button" class="reset-clip-progress-button" id="resetClipProgressBtn" disabled>
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2.64 6.36M3 12V6m0 6h6"/></svg>
+                Baştan başla
+              </button>
             </div>
           </section>
           <div class="video-card">
@@ -654,7 +658,7 @@
             <div class="answer-top">
               <span class="segment-number" id="segmentNumber">PARÇA 01</span>
               <div class="hint-status-wrap">
-                <span class="hint-count" id="hintCount">3 İPUCU HAKKI</span>
+                <span class="hint-count" id="hintCount" aria-live="polite">3 İPUCU HAKKI</span>
               </div>
             </div>
             <div class="fill-sentence" id="fillSentence" aria-label="Boşluk doldurma cümleleri"></div>
@@ -662,7 +666,7 @@
               <div class="shortcuts-legend">
                 <span class="shortcut-pill"><kbd>Space</kbd> Oynat</span>
                 <span class="shortcut-pill"><kbd>Enter</kbd> Kontrol Et</span>
-                <span class="shortcut-pill"><kbd>Tab</kbd> İpucu</span>
+                <span class="shortcut-pill"><kbd>Tab</kbd> Kutudayken ipucu</span>
               </div>
               <div class="action-buttons-group">
                 <button type="button" class="hint-button" id="hintButton">
@@ -723,7 +727,7 @@
 
       <!-- Tebrikler / Bitirme Modalı -->
       <div class="completion-modal-backdrop" id="completionModal" aria-hidden="true">
-        <div class="completion-card">
+        <div class="completion-card" role="dialog" aria-modal="true" aria-labelledby="completionTitle" tabindex="-1">
           <div class="completion-icon-wrap">
             <svg class="trophy-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
@@ -734,7 +738,7 @@
               <path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/>
             </svg>
           </div>
-          <h2>Tebrikler, Klip Tamamlandı!</h2>
+          <h2 id="completionTitle">Tebrikler, Klip Tamamlandı!</h2>
           <p class="completion-sub">Tüm parçaları başarıyla dinledin ve tamamladın.</p>
           <div class="stats-row">
             <div class="stat-box">
@@ -763,7 +767,7 @@
       <canvas id="confettiCanvas"></canvas>
       </div>
     </main>
-    <script src="/app.js?v=2"></script>
+    <script src="/app.js?v=5"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>
