@@ -294,6 +294,7 @@ function openAuthModal(mode = "login") {
   if (!authBackdrop) return;
   if (authForm) authForm.reset();
   setAuthMode(mode);
+  authBackdrop.querySelector(".landing-auth-content").scrollTop = 0;
   if (inputPassword) inputPassword.type = "password";
   if (togglePasswordBtn) {
     togglePasswordBtn.setAttribute("aria-label", "Şifreyi göster");
@@ -305,10 +306,8 @@ function openAuthModal(mode = "login") {
   document.body.style.overflow = "hidden";
 
   window.setTimeout(() => {
-    if (mode === "register" && inputName) {
-      inputName.focus();
-    } else if (inputEmail) {
-      inputEmail.focus();
+    if (authBackdrop.classList.contains("open") && !authForm.hidden) {
+      inputName?.focus({ preventScroll: true });
     }
   }, 100);
 }
@@ -517,16 +516,26 @@ async function setupLandingGoogleButton() {
         }
       }
     });
-    google.accounts.id.renderButton(landingGoogleBtn, {
-      type: "standard",
-      theme: "filled_black",
-      size: "large",
-      text: "continue_with",
-      shape: "rectangular",
-      logo_alignment: "center",
-      width: Math.min(400, Math.max(220, Math.round(landingGoogleBtn.getBoundingClientRect().width))),
-      locale: "tr"
-    });
+    let renderedWidth = 0;
+    const render = () => {
+      const width = Math.min(400, landingGoogleBtn.clientWidth);
+      if (!width || width === renderedWidth) return;
+
+      landingGoogleBtn.replaceChildren();
+      google.accounts.id.renderButton(landingGoogleBtn, {
+        type: "standard",
+        theme: "outline",
+        size: "large",
+        text: "continue_with",
+        shape: "rectangular",
+        logo_alignment: "center",
+        width,
+        locale: "tr"
+      });
+      renderedWidth = width;
+    };
+    render();
+    new ResizeObserver(render).observe(landingGoogleBtn);
   } catch (err) {
     console.error("Google giriş düğmesi hazırlanamadı:", err);
   }

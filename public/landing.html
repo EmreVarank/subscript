@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/landing.css?v=9" />
+    <link rel="stylesheet" href="/landing.css?v=10" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
@@ -170,79 +170,81 @@
       <div class="landing-auth-card" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
         <button class="landing-auth-close" id="closeAuthModal" type="button" aria-label="Kapat">×</button>
         
-        <div class="landing-auth-header">
-          <div class="landing-auth-brand"><span class="landing-brand">subscript<span>.</span></span></div>
-          <h2 id="authModalTitle">Kaldığın yerden devam et.</h2>
-          <p id="authModalSubtitle">İlerlemeni ve favori kliplerini kaydetmek için giriş yap.</p>
-        </div>
-
-        <div class="landing-auth-tabs">
-          <button type="button" class="landing-auth-tab active" id="tabLogin">Giriş Yap</button>
-          <button type="button" class="landing-auth-tab" id="tabRegister">Kayıt Ol</button>
-        </div>
-
-        <form id="landingAuthForm" novalidate>
-          <div class="landing-form-group" id="groupName">
-            <label for="authName">Kullanıcı adı</label>
-            <input id="authName" type="text" autocomplete="username" />
-            <p class="landing-field-error" id="nameError" role="alert"></p>
+        <div class="landing-auth-content">
+          <div class="landing-auth-header">
+            <div class="landing-auth-brand"><span class="landing-brand">subscript<span>.</span></span></div>
+            <h2 id="authModalTitle">Kaldığın yerden devam et.</h2>
+            <p id="authModalSubtitle">İlerlemeni ve favori kliplerini kaydetmek için giriş yap.</p>
           </div>
 
-          <div class="landing-form-group" id="groupEmail" hidden>
-            <label for="authEmail">E-posta</label>
-            <input id="authEmail" type="email" autocomplete="email" />
-            <p class="landing-field-error" id="emailError" role="alert"></p>
+          <div class="landing-auth-tabs">
+            <button type="button" class="landing-auth-tab active" id="tabLogin">Giriş Yap</button>
+            <button type="button" class="landing-auth-tab" id="tabRegister">Kayıt Ol</button>
           </div>
 
-          <div class="landing-form-group" id="groupPassword">
-            <label for="authPassword">Şifre</label>
-            <div class="landing-password-field">
-              <input id="authPassword" type="password" autocomplete="current-password" />
-              <button type="button" class="landing-password-toggle" id="togglePasswordBtn" aria-label="Şifreyi göster" aria-pressed="false">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
-              </button>
+          <form id="landingAuthForm" novalidate>
+            <div class="landing-form-group" id="groupName">
+              <label for="authName">Kullanıcı adı</label>
+              <input id="authName" type="text" autocomplete="username" />
+              <p class="landing-field-error" id="nameError" role="alert"></p>
             </div>
-            <p class="landing-field-error" id="passwordError" role="alert"></p>
+
+            <div class="landing-form-group" id="groupEmail" hidden>
+              <label for="authEmail">E-posta</label>
+              <input id="authEmail" type="email" autocomplete="email" />
+              <p class="landing-field-error" id="emailError" role="alert"></p>
+            </div>
+
+            <div class="landing-form-group" id="groupPassword">
+              <label for="authPassword">Şifre</label>
+              <div class="landing-password-field">
+                <input id="authPassword" type="password" autocomplete="current-password" />
+                <button type="button" class="landing-password-toggle" id="togglePasswordBtn" aria-label="Şifreyi göster" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                </button>
+              </div>
+              <p class="landing-field-error" id="passwordError" role="alert"></p>
+            </div>
+
+            <div class="landing-form-row" id="groupRemember">
+              <label class="landing-checkbox-label">
+                <input type="checkbox" id="authRemember" checked />
+                <span>Beni hatırla</span>
+              </label>
+              <a class="landing-forgot-link" id="forgotPasswordLink" href="/reset-password">Şifremi unuttum</a>
+            </div>
+
+            <p class="landing-submit-error" id="authSubmitError" role="alert"></p>
+
+            <button class="landing-auth-submit" id="authSubmitBtn" type="submit">
+              <span id="authSubmitText">Giriş yap</span>
+            </button>
+          </form>
+
+          <form id="verificationForm" hidden>
+            <div class="landing-form-group">
+              <label for="verificationCode">Doğrulama kodu</label>
+              <input id="verificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 haneli kod" required />
+            </div>
+            <p class="landing-submit-error" id="verificationError" role="alert"></p>
+            <button class="landing-auth-submit" type="submit">Doğrula ve devam et</button>
+            <div class="landing-auth-footer-prompt"><button class="landing-switch-mode-btn" id="resendCodeBtn" type="button">Kodu tekrar gönder</button></div>
+          </form>
+
+          <div class="landing-auth-divider"><span>veya</span></div>
+
+          <div class="landing-google-btn" id="landingGoogleBtn" aria-label="Google ile devam et"></div>
+
+          <div class="landing-auth-footer-prompt" id="landingAuthFooter">
+            <span id="authPromptText">Henüz hesabın yok mu?</span>
+            <button type="button" class="landing-switch-mode-btn" id="authSwitchModeBtn">Kayıt ol</button>
           </div>
-
-          <div class="landing-form-row" id="groupRemember">
-            <label class="landing-checkbox-label">
-              <input type="checkbox" id="authRemember" checked />
-              <span>Beni hatırla</span>
-            </label>
-            <a class="landing-forgot-link" id="forgotPasswordLink" href="/reset-password">Şifremi unuttum</a>
-          </div>
-
-          <p class="landing-submit-error" id="authSubmitError" role="alert"></p>
-
-          <button class="landing-auth-submit" id="authSubmitBtn" type="submit">
-            <span id="authSubmitText">Giriş yap</span>
-          </button>
-        </form>
-
-        <form id="verificationForm" hidden>
-          <div class="landing-form-group">
-            <label for="verificationCode">Doğrulama kodu</label>
-            <input id="verificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 haneli kod" required />
-          </div>
-          <p class="landing-submit-error" id="verificationError" role="alert"></p>
-          <button class="landing-auth-submit" type="submit">Doğrula ve devam et</button>
-          <div class="landing-auth-footer-prompt"><button class="landing-switch-mode-btn" id="resendCodeBtn" type="button">Kodu tekrar gönder</button></div>
-        </form>
-
-        <div class="landing-auth-divider"><span>veya</span></div>
-
-        <div class="landing-google-btn" id="landingGoogleBtn" aria-label="Google ile devam et"></div>
-
-        <div class="landing-auth-footer-prompt" id="landingAuthFooter">
-          <span id="authPromptText">Henüz hesabın yok mu?</span>
-          <button type="button" class="landing-switch-mode-btn" id="authSwitchModeBtn">Kayıt ol</button>
         </div>
       </div>
     </div>
 
     <div class="landing-toast-region" id="landingToastRegion" aria-live="polite" aria-atomic="true" hidden></div>
-    <script src="/landing.js?v=5"></script>
+    <script src="/landing.js?v=6"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>
