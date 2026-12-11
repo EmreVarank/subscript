@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/style.css?v=5" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
@@ -690,36 +690,54 @@
       </div>
 
       <!-- Klip Kütüphanesi / Seçim Modalı -->
-      <div class="library-modal-backdrop" id="libraryModal" aria-hidden="true">
+      <dialog class="library-modal-backdrop" id="libraryModal" aria-labelledby="libraryTitle" aria-describedby="libraryDescription">
         <div class="library-card">
           <div class="library-header">
             <div>
-              <h3>Klip Kütüphanesi</h3>
-              <p class="library-sub">Çalışmak istediğin film veya dizi kesitini seç.</p>
+              <h3 id="libraryTitle">Klip Kütüphanesi</h3>
+              <p class="library-sub" id="libraryDescription">Çalışmak istediğin film veya dizi kesitini seç.</p>
             </div>
-            <button type="button" class="close-modal-btn" id="closeLibraryBtn">✕</button>
+            <button type="button" class="close-modal-btn" id="closeLibraryBtn" aria-label="Klip kütüphanesini kapat" autofocus>✕</button>
           </div>
           <div class="library-filters">
-            <input type="search" id="librarySearch" placeholder="Klip ara..." autocomplete="off" />
-            <select id="libraryLevelFilter" aria-label="Seviye filtresi">
-              <option value="all">Tüm seviyeler</option>
-              <option value="A1">A1</option>
-              <option value="A2">A2</option>
-              <option value="B1">B1</option>
-              <option value="B2">B2</option>
-              <option value="C1">C1</option>
-            </select>
-            <select id="libraryTopicFilter" aria-label="Konu filtresi"><option value="all">Tüm konular</option><option value="work">İş</option><option value="crime">Suç</option><option value="drama">Drama</option><option value="fantasy">Fantastik</option><option value="thriller">Gerilim</option><option value="music">Müzik</option></select>
-            <select id="libraryAccentFilter" aria-label="Aksan filtresi"><option value="all">Tüm aksanlar</option><option value="american">Amerikan</option><option value="british">Britanya</option></select>
-            <select id="libraryDurationFilter" aria-label="Süre filtresi"><option value="all">Tüm süreler</option><option value="short">2 dk altı</option><option value="medium">2–4 dk</option><option value="long">4 dk üzeri</option></select>
-            <select id="libraryDifficultyFilter" aria-label="Zorluk filtresi"><option value="all">Tüm zorluklar</option><option value="easy">Kolay</option><option value="medium">Orta</option><option value="hard">Zor</option></select>
+            <label class="library-search-field">
+              <span>Klip ara</span>
+              <input type="search" id="librarySearch" placeholder="Film veya dizi adı" autocomplete="off" />
+            </label>
+            <label>
+              <span>Seviye</span>
+              <select id="libraryLevelFilter">
+                <option value="all">Tümü</option>
+                <option value="A1">A1</option>
+                <option value="A2">A2</option>
+                <option value="B1">B1</option>
+                <option value="B2">B2</option>
+                <option value="C1">C1</option>
+              </select>
+            </label>
+            <label>
+              <span>Konu</span>
+              <select id="libraryTopicFilter"><option value="all">Tümü</option><option value="work">İş</option><option value="crime">Suç</option><option value="drama">Drama</option><option value="fantasy">Fantastik</option><option value="thriller">Gerilim</option><option value="music">Müzik</option></select>
+            </label>
+            <label>
+              <span>Aksan</span>
+              <select id="libraryAccentFilter"><option value="all">Tümü</option><option value="american">Amerikan</option><option value="british">Britanya</option></select>
+            </label>
+            <label>
+              <span>Süre</span>
+              <select id="libraryDurationFilter"><option value="all">Tümü</option><option value="short">2 dk altı</option><option value="medium">2–4 dk</option><option value="long">4 dk üzeri</option></select>
+            </label>
+            <label>
+              <span>Zorluk</span>
+              <select id="libraryDifficultyFilter"><option value="all">Tümü</option><option value="easy">Kolay</option><option value="medium">Orta</option><option value="hard">Zor</option></select>
+            </label>
           </div>
           <div class="library-grid" id="libraryGrid">
             <!-- JavaScript dinamik dolduracak -->
           </div>
           <nav class="library-pagination" id="libraryPagination" aria-label="Klip sayfaları" hidden></nav>
         </div>
-      </div>
+      </dialog>
 
       <!-- Tebrikler / Bitirme Modalı -->
       <div class="completion-modal-backdrop" id="completionModal" aria-hidden="true">
@@ -763,7 +781,7 @@
       <canvas id="confettiCanvas"></canvas>
       </div>
     </main>
-    <script src="/app.js?v=2"></script>
+    <script src="/app.js?v=5"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>
