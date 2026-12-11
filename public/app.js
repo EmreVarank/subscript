@@ -795,7 +795,7 @@ function launchConfetti() {
 function setupKeyboardShortcuts() {
   window.addEventListener("keydown", (e) => {
     // Sadece öğrenme sayfasındayken kısayollar geçerlidir
-    if (sectionForPath(window.location.pathname) !== "learn") return;
+    if (sectionForPath(window.location.pathname) !== "learn" || $("libraryModal")?.open) return;
     const targetTag = e.target.tagName.toLowerCase();
     if (targetTag === "input" || targetTag === "textarea" || targetTag === "button" || targetTag === "a") return;
 
@@ -2047,22 +2047,26 @@ function runLevelTest() {
 
 async function openLibraryModal() {
   const modal = $("libraryModal");
-  if (!modal) return;
-
-  try {
-    await loadCatalog();
-  } catch {
-    showAppNotice("Klip kitaplığı yüklenemedi. Lütfen tekrar dene.");
-  }
+  if (!modal || modal.open) return;
 
   libraryPage = 1;
   renderLibraryGrid();
-  modal.classList.add("open");
+  modal.querySelector(".library-card").scrollTop = 0;
+  modal.showModal();
+
+  try {
+    await loadCatalog();
+    if (modal.open) renderLibraryGrid();
+  } catch {
+    if (modal.open && !globalCatalog.length) {
+      $("libraryGrid").innerHTML = '<p class="library-empty" role="status">Klip kütüphanesi yüklenemedi. Lütfen tekrar dene.</p>';
+    }
+  }
 }
 
 function closeLibraryModal() {
   const modal = $("libraryModal");
-  if (modal) modal.classList.remove("open");
+  if (modal?.open) modal.close();
 }
 
 function renderLibraryGrid() {
@@ -2088,7 +2092,7 @@ function renderLibraryGrid() {
     const emptyMessage = globalCatalog.length === 0
       ? "Henüz kayıtlı klip bulunmuyor."
       : "Bu filtrelerle eşleşen klip bulunamadı.";
-    grid.innerHTML = `<p style="color:var(--muted);grid-column:1/-1;padding:20px;text-align:center">${emptyMessage}</p>`;
+    grid.innerHTML = `<p class="library-empty" role="status">${emptyMessage}</p>`;
     if (pagination) pagination.hidden = true;
     return;
   }
@@ -2106,9 +2110,9 @@ function renderLibraryGrid() {
       const level = ["A1", "A2", "B1", "B2", "C1"].includes(rawLevel) ? rawLevel : "B1";
 
       return `
-        <button class="clip-card-item${isCurrent ? " is-current" : ""}" data-id="${escapeHtml(item.id)}">
+        <button type="button" class="clip-card-item${isCurrent ? " is-current" : ""}" data-id="${escapeHtml(item.id)}"${isCurrent ? ' aria-current="true"' : ""}>
           <div class="clip-thumb-wrap">
-            <img class="clip-thumb-img" src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" />
+            <img class="clip-thumb-img" src="${escapeHtml(thumbUrl)}" alt="" loading="lazy" />
             <span class="clip-level-badge level-${level.toLowerCase()}">${escapeHtml(level)}</span>
             <span class="clip-duration-badge">${dur}</span>
           </div>
@@ -2164,7 +2168,7 @@ function renderLibraryPagination(totalPages) {
       if (button.disabled) return;
       libraryPage = Number(button.dataset.libraryPage);
       renderLibraryGrid();
-      $("libraryGrid")?.scrollTo({ top: 0, behavior: "smooth" });
+      $("libraryGrid")?.querySelector(".clip-card-item")?.focus();
     });
   });
 }
