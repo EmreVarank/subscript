@@ -539,6 +539,53 @@ test("SPRINT 1: Kullanıcı ilerlemesi (Progress) kaydetme ve İstatistik (Stats
   assert.equal(removeSaved.status, 200);
 });
 
+test("Klip ilerlemesini sıfırlamak yalnızca oturum sahibinin seçili klibini etkiler", async () => {
+  const register = (label, ip) => req("/api/auth/register", {
+    method: "POST", headers: { "X-Real-IP": ip },
+    body: JSON.stringify({ name: label, email: `${label.toLowerCase().replaceAll(" ", "_")}_${Date.now()}@test.com`, password: "password123" })
+  });
+  const token = sessionCookie(await register("Klip Reset", "198.51.100.241"));
+  const otherUserToken = sessionCookie(await register("Diger Reset", "198.51.100.242"));
+  const cookieHeaders = { Cookie: `subscript_token=${token}`, Origin: BASE_URL };
+  const bearerHeaders = { Authorization: `Bearer ${otherUserToken}` };
+  const saveProgress = (clipId, groupIndex, headers = cookieHeaders, progressRevision = 0) =>
+    req("/api/progress", {
+      method: "POST", headers,
+      body: JSON.stringify({ clipId, groupIndex, completed: true, firstTry: true, attempts: 1, progressRevision })
+    });
+  const getProgress = (clipId, headers = cookieHeaders) => req(`/api/progress/${clipId}`, { headers });
+  const reset = (clipId, headers = cookieHeaders) => req(`/api/progress/${clipId}`, { method: "DELETE", headers });
+
+  assert.equal((await saveProgress("the-office", 0)).status, 200);
+  assert.equal((await saveProgress("the-office", 1)).status, 200);
+  assert.equal((await saveProgress("breaking-bad", 0)).status, 200);
+  assert.equal((await saveProgress("the-office", 0, bearerHeaders)).status, 200);
+  assert.equal((await req("/api/saved-items", {
+    method: "POST", headers: cookieHeaders,
+    body: JSON.stringify({ clipId: "the-office", itemType: "clip" })
+  })).status, 200);
+
+  assert.equal((await reset("the-office", {})).status, 401);
+  assert.equal((await reset("the-office", { Cookie: cookieHeaders.Cookie })).status, 403);
+  assert.equal((await reset("unknown-clip")).status, 404);
+  assert.equal((await getProgress("the-office")).data.progress.length, 2);
+
+  const resetResult = await reset("the-office");
+  assert.equal(resetResult.status, 200);
+  assert.equal(resetResult.data.progressRevision, 1);
+  assert.deepEqual((await getProgress("the-office")).data, { progress: [], progressRevision: 1 });
+  assert.equal((await getProgress("breaking-bad")).data.progress.length, 1);
+  assert.equal((await getProgress("the-office", bearerHeaders)).data.progress.length, 1);
+  assert.equal((await req("/api/saved-items", { headers: cookieHeaders })).data.items.length, 1);
+  assert.equal((await req("/api/stats", { headers: cookieHeaders })).data.lastProgress.clipId, "breaking-bad");
+
+  assert.equal((await saveProgress("the-office", 1)).status, 409, "Eski sekmedeki kayıt silinen ilerlemeyi geri getiremez.");
+  assert.equal((await saveProgress("sons-of-anarchy", 0)).status, 403, "Sıfırlamak günlük klip kotasını iade etmez.");
+  assert.equal((await saveProgress("the-office", 0, cookieHeaders, resetResult.data.progressRevision)).status, 200);
+  assert.deepEqual((await getProgress("the-office")).data.progress.map((row) => row.group_index), [0]);
+  assert.equal((await reset("the-office")).data.progressRevision, 2);
+});
+
 test("SPRINT 1: Ücretsiz plan günlük iki farklı kliple sınırlandırılmalı", async () => {
   const reg = await req("/api/auth/register", {
     method: "POST",

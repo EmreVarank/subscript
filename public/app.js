@@ -27,6 +27,10 @@ let groups = [];
 let current = 0;       // mevcut grup indexi
 let completedGroups = new Set();
 let furthestGroup = 0;
+let progressRevision = 0;
+let pendingClipReset = null;
+let clipLoadSequence = 0;
+let clipLoading = false;
 let hintStage = 0;     // 0: yok, 1: anlam gösterildi, 2: ilk harf, 3: kelime tamamlandı
 let speed = 1;
 let player = null;
@@ -465,6 +469,7 @@ function giveHint() {
 
 // ─── Cevap Kontrolü & Oyunlaştırma ────────────────────────────────────────────
 function checkAnswer() {
+  if (clipLoading || pendingClipReset?.clipId === currentDataFile || completedGroups.has(current)) return;
   const wordGroups = [...document.querySelectorAll(".word-tiles-group")];
   const feedback = $("feedback");
 
@@ -526,19 +531,26 @@ function checkAnswer() {
     feedback.classList.add("is-confirmed");
 
     const completedIndex = current;
+    const completedClipId = currentDataFile;
+    const completedRevision = progressRevision;
+    const completedLoad = clipLoadSequence;
     // İlerlemeyi sunucuya kaydet
     if (authToken) {
       apiRequest('/api/progress', {
         method: 'POST',
         body: JSON.stringify({
-          clipId: currentDataFile,
-          groupIndex: current,
+          clipId: completedClipId,
+          groupIndex: completedIndex,
+          progressRevision: completedRevision,
           completed: true,
           firstTry: isCurrentPartFirstTry,
           attempts: hintStage > 0 ? hintStage + 1 : 1
         })
       }).catch(() => {
-        showAppNotice("İlerlemen kaydedilemedi. Bağlantı sağlandığında tekrar dene.");
+        if (currentDataFile === completedClipId && progressRevision === completedRevision
+            && pendingClipReset?.clipId !== completedClipId) {
+          showAppNotice("İlerlemen kaydedilemedi. Klip sıfırlandıysa yeniden açıp tekrar dene.", "error");
+        }
       });
       apiRequest('/api/review-items/complete', {
         method: 'POST',
@@ -550,7 +562,8 @@ function checkAnswer() {
     }
 
     setTimeout(() => {
-      if (current !== completedIndex) return;
+      if (current !== completedIndex || clipLoadSequence !== completedLoad || progressRevision !== completedRevision
+          || pendingClipReset?.clipId === completedClipId) return;
       if (current < groups.length - 1) {
         current++;
         render();
@@ -603,8 +616,16 @@ function showCompletionModal() {
   $("statTotalParts").textContent = `${total}`;
 
   modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  modal.querySelector('[role="dialog"]')?.focus({ preventScroll: true });
   loadNextRecommendation();
   launchConfetti();
+}
+
+function closeCompletionModal() {
+  const modal = $("completionModal");
+  modal?.classList.remove("open");
+  modal?.setAttribute("aria-hidden", "true");
 }
 
 async function loadNextRecommendation() {
@@ -699,7 +720,7 @@ function setupKeyboardShortcuts() {
     // Sadece öğrenme sayfasındayken kısayollar geçerlidir
     if (sectionForPath(window.location.pathname) !== "learn") return;
     const targetTag = e.target.tagName.toLowerCase();
-    if (targetTag === "input" || targetTag === "textarea") return;
+    if (targetTag === "input" || targetTag === "textarea" || targetTag === "button" || targetTag === "a") return;
 
     // Space: Oynat / Duraklat
     if (e.code === "Space") {
@@ -751,21 +772,59 @@ $("speedButton").addEventListener("click", () => {
   if (playerReady) player.setPlaybackRate(speed);
 });
 
-if ($("restartModalBtn")) {
-  $("restartModalBtn").addEventListener("click", () => {
-    $("completionModal").classList.remove("open");
-    current = 0;
-    currentStreak = 0;
-    firstTrySuccessCount = 0;
-    render();
-    play(true);
-  });
+function updateResetClipButton() {
+  const disabled = clipLoading || Boolean(pendingClipReset) || !currentDataFile || !groups.length;
+  for (const id of ["resetClipProgressBtn", "restartModalBtn"]) {
+    const button = $(id);
+    if (button) button.disabled = disabled;
+  }
 }
+
+async function resetActiveClipProgress() {
+  if (!authToken || clipLoading || pendingClipReset || !currentDataFile || !groups.length) return;
+
+  const clipId = currentDataFile;
+  const title = $("clipTitle").textContent;
+  if (!window.confirm(`“${title}” klibindeki ilerleme silinecek. Diğer kliplerin ve kaydettiklerin değişmeyecek. Baştan başlamak istiyor musun?`)) return;
+
+  const request = apiRequest(`/api/progress/${encodeURIComponent(clipId)}`, { method: "DELETE" });
+  pendingClipReset = { clipId, request };
+  updateResetClipButton();
+
+  try {
+    const result = await request;
+    localStorage.removeItem(`subscript_last_group_${clipId}`);
+    if (!clipLoading && currentDataFile === clipId) {
+      progressRevision = result.progressRevision;
+      completedGroups = new Set();
+      current = 0;
+      furthestGroup = 0;
+      currentStreak = 0;
+      maxStreak = 0;
+      firstTrySuccessCount = 0;
+      closeCompletionModal();
+      updateStreakUI();
+      render();
+      play(true);
+    }
+    showAppNotice(`“${title}” klibinin ilerlemesi sıfırlandı.`, "success");
+  } catch (error) {
+    if (!clipLoading && currentDataFile === clipId && completedGroups.has(current)) render();
+    showAppNotice(error.message || "İlerleme sıfırlanamadı. Tekrar dene.", "error");
+  } finally {
+    pendingClipReset = null;
+    updateResetClipButton();
+  }
+}
+
+$("resetClipProgressBtn")?.addEventListener("click", resetActiveClipProgress);
+
+$("restartModalBtn")?.addEventListener("click", resetActiveClipProgress);
 if ($("shareProgressBtn")) $("shareProgressBtn").addEventListener("click", shareCompletion);
 if ($("nextRecommendationBtn")) $("nextRecommendationBtn").addEventListener("click", async () => {
   const clipId = $("nextRecommendationBtn").dataset.clipId;
   if (!clipId) return;
-  $("completionModal").classList.remove("open");
+  closeCompletionModal();
   await switchClip(clipId);
 });
 
@@ -1078,6 +1137,10 @@ async function loadUserStats() {
       if (!localStorage.getItem("subscript_last_clip")) {
         localStorage.setItem("subscript_last_clip", stats.lastProgress.clipId);
       }
+    }
+    if ($("profileResumeTitle") && !stats.lastProgress) {
+      $("profileResumeTitle").textContent = "Henüz başlamadın";
+      $("profileResumeMeta").textContent = "Bir klip seçerek ilk pratiğine başlayabilirsin.";
     }
     loadReviewQueue();
   } catch {
@@ -2053,13 +2116,30 @@ async function switchClip(dataFile) {
 
 // ─── Data Loading ─────────────────────────────────────────────────────────────
 async function loadClip(dataFile) {
-  currentDataFile = dataFile;
-  localStorage.setItem("subscript_last_clip", dataFile);
+  const loadSequence = ++clipLoadSequence;
+  clipLoading = true;
+  updateResetClipButton();
+  try {
+    await loadClipData(dataFile, loadSequence);
+  } finally {
+    if (loadSequence === clipLoadSequence) {
+      clipLoading = false;
+      updateResetClipButton();
+    }
+  }
+}
+
+async function loadClipData(dataFile, loadSequence) {
   const data = await apiRequest(`/api/clips/${encodeURIComponent(dataFile)}`);
+  if (pendingClipReset?.clipId === dataFile) await pendingClipReset.request.catch(() => {});
   const progressData = authToken
     ? await apiRequest(`/api/progress/${encodeURIComponent(dataFile)}`)
-    : { progress: [] };
+    : { progress: [], progressRevision: 0 };
+  if (loadSequence !== clipLoadSequence) return;
 
+  currentDataFile = dataFile;
+  localStorage.setItem("subscript_last_clip", dataFile);
+  progressRevision = progressData.progressRevision ?? 0;
   groups = data.groups;
   completedGroups = new Set(
     progressData.progress
@@ -2084,7 +2164,7 @@ async function loadClip(dataFile) {
   $("clipTitle").textContent = data.title;
   if ($("heroClipTitle")) $("heroClipTitle").textContent = data.title;
   if ($("learnHero")) $("learnHero").style.setProperty("--hero-image", `url("https://img.youtube.com/vi/${data.youtubeId}/maxresdefault.jpg")`);
-  
+
   const catalogItem = globalCatalog.find((c) => c.id === dataFile);
   const level = (catalogItem && catalogItem.level) || data.level || "B1";
 
