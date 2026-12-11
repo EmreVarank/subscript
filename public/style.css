@@ -1201,6 +1201,8 @@ body.dark-theme .profile-card {
   transform: translateY(-2px);
 }
 
+.tile-char-input.is-hinted { outline: 1px dashed currentColor; outline-offset: -4px; }
+
 /* Tile Doğru / Yanlış animasyonları */
 .word-tiles-group.is-correct .tile-char-input {
   border-color: var(--green) !important;

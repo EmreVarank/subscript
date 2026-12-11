@@ -13,8 +13,8 @@ async function fetchMeaning(rawWord) {
     const res = await fetch(`/api/dictionary/${encodeURIComponent(clean)}`);
     if (res.ok) {
       const data = await res.json();
-      if (data && data.meaning) {
-        wordMeaningCache.set(clean, data.meaning);
+      if (data?.meaning) {
+        if (data.meaning !== "bağlamdan çıkarınız") wordMeaningCache.set(clean, data.meaning);
         return data.meaning;
       }
     }
@@ -31,7 +31,10 @@ let progressRevision = 0;
 let pendingClipReset = null;
 let clipLoadSequence = 0;
 let clipLoading = false;
-let hintStage = 0;     // 0: yok, 1: anlam gösterildi, 2: ilk harf, 3: kelime tamamlandı
+const HINT_LIMIT = 3;
+const clipHintStates = new Map();
+let activeHintState = null;
+let selectedHintWord = null;
 let speed = 1;
 let player = null;
 let playerReady = false;
@@ -155,8 +158,9 @@ function render() {
     localStorage.setItem(`subscript_last_group_${currentDataFile}`, String(current));
   }
   const isCompleted = completedGroups.has(current);
-  isCurrentPartFirstTry = !isCompleted;
-  hintStage = isCompleted ? 3 : 0;
+  selectedHintWord = null;
+  activeHintState = isCompleted ? null : hintStateForPart();
+  isCurrentPartFirstTry = !isCompleted && !activeHintState?.used;
 
   // Header / Progress
   $("stepCount").textContent = `${current + 1} / ${groups.length}`;
@@ -168,7 +172,6 @@ function render() {
   // Segment meta
   $("segmentNumber").textContent = `PARÇA ${String(current + 1).padStart(2, "0")}`;
   $("segmentTime").textContent = `${stamp(group.start)} — ${stamp(group.end)}`;
-  updateHintButtonLabel();
 
   if ($("prevPartButton")) {
     $("prevPartButton").disabled = current === 0;
@@ -177,7 +180,6 @@ function render() {
     $("nextPartButton").disabled = current >= furthestGroup || current >= groups.length - 1;
   }
   $("checkButton").disabled = isCompleted;
-  $("hintButton").disabled = isCompleted;
 
   // Boşlukları render et
   $("fillSentence").innerHTML = buildGroupMarkup(group);
@@ -187,7 +189,10 @@ function render() {
       input.value = input.dataset.expected;
       input.disabled = true;
     });
+  } else {
+    restorePartHints();
   }
+  updateHintButtonLabel();
   $("feedback").className = "feedback";
   $("feedback").innerHTML = isCompleted
     ? `<span class="correct">Bu parça tamamlandı.</span> İstersen tekrar dinleyebilirsin.`
@@ -199,8 +204,7 @@ function render() {
   renderSidebar();
 
   // İlk kutuya otomatik odaklan
-  const firstTile = document.querySelector(".tile-char-input");
-  if (firstTile) firstTile.focus();
+  $("fillSentence").querySelector(".tile-char-input:not(:disabled):not([readonly])")?.focus();
 }
 
 async function saveStudyItem(itemType, content = "") {
@@ -278,16 +282,20 @@ function setupTileEvents() {
   const tiles = [...document.querySelectorAll(".tile-char-input")];
 
   tiles.forEach((tile, index) => {
+    const wordGroup = tile.closest(".word-tiles-group");
+    tile.addEventListener("pointerdown", () => { selectedHintWord = wordGroup; });
     // Harf yazıldığında otomatik sonrakine geç
-    tile.addEventListener("input", (e) => {
+    tile.addEventListener("input", () => {
+      selectedHintWord = wordGroup;
       const val = tile.value.trim();
       tile.classList.remove("is-correct", "is-wrong");
       if (val.length > 0) {
         tile.value = val[val.length - 1].toLowerCase();
         // Bir sonraki kutuya geç
-        if (index < tiles.length - 1) {
-          tiles[index + 1].focus();
-          tiles[index + 1].select();
+        const next = tiles.slice(index + 1).find((candidate) => !candidate.readOnly);
+        if (next) {
+          next.focus();
+          next.select();
         } else {
           // Son kutuysa kontrol butonunu hedefle
           $("checkButton").focus();
@@ -298,17 +306,24 @@ function setupTileEvents() {
     // Backspace & Sol/Sağ ok tuşlarıyla rahat gezinme
     tile.addEventListener("keydown", (e) => {
       if (e.key === "Backspace") {
-        if (tile.value === "" && index > 0) {
-          e.preventDefault();
-          tiles[index - 1].focus();
-          tiles[index - 1].value = "";
+        selectedHintWord = wordGroup;
+        if ((tile.readOnly || !tile.value) && index > 0) {
+          const previous = tiles.slice(0, index).reverse().find((candidate) => !candidate.readOnly);
+          if (previous) {
+            e.preventDefault();
+            previous.focus();
+            previous.value = "";
+            selectedHintWord = previous.closest(".word-tiles-group");
+          }
         }
       } else if (e.key === "ArrowLeft" && index > 0) {
         e.preventDefault();
         tiles[index - 1].focus();
+        selectedHintWord = tiles[index - 1].closest(".word-tiles-group");
       } else if (e.key === "ArrowRight" && index < tiles.length - 1) {
         e.preventDefault();
         tiles[index + 1].focus();
+        selectedHintWord = tiles[index + 1].closest(".word-tiles-group");
       } else if (e.key === "Enter") {
         e.preventDefault();
         checkAnswer();
@@ -412,59 +427,120 @@ function togglePlayPause() {
   }
 }
 
-// ─── Seviyeli Akıllı İpucu (3 Kademe) ──────────────────────────────────────────
+// ─── Parça başına tek kelimeyi hedefleyen üç ipucu ───────────────────────────
+function hintStateForPart() {
+  let parts = clipHintStates.get(currentDataFile);
+  if (!parts) {
+    parts = new Map();
+    clipHintStates.set(currentDataFile, parts);
+  }
+  const partId = groups[current]?.sourceGroupIndex ?? current;
+  if (!parts.has(partId)) parts.set(partId, { used: 0, letters: new Map(), meaning: null });
+  return parts.get(partId);
+}
+
+const hintWordKey = (word) => `${word.dataset.group}:${word.dataset.wordIdx}`;
+const hintWords = () => [...$("fillSentence").querySelectorAll(".word-tiles-group")];
+const revealableTiles = (word) => [...word.querySelectorAll(".tile-char-input")]
+  .filter((tile) => !tile.readOnly && tile.value.toLowerCase() !== tile.dataset.expected);
+
+function applyLetterHint(tile) {
+  tile.value = tile.dataset.expected;
+  tile.readOnly = true;
+  tile.classList.remove("is-wrong");
+  tile.classList.add("is-hinted");
+}
+
+function showPartMeaning() {
+  const meaning = activeHintState?.meaning;
+  if (!meaning) return;
+  const word = hintWords().find((element) => hintWordKey(element) === meaning.key);
+  const bubble = word?.querySelector(".hint-meaning-bubble");
+  if (bubble) {
+    bubble.textContent = meaning.text;
+    bubble.style.display = "block";
+  }
+}
+
+function restorePartHints() {
+  hintWords().forEach((word) => {
+    const indices = activeHintState.letters.get(hintWordKey(word));
+    word.querySelectorAll(".tile-char-input").forEach((tile) => {
+      if (indices?.has(tile.dataset.charIndex)) applyLetterHint(tile);
+    });
+  });
+  showPartMeaning();
+}
+
 function updateHintButtonLabel() {
-  const lbl = $("hintCount");
-  if (!lbl) return;
-  if (hintStage === 0) lbl.textContent = "3 AŞAMALI İPUCU";
-  else if (hintStage === 1) lbl.textContent = "AŞAMA 1: ANLAM AÇIK";
-  else if (hintStage === 2) lbl.textContent = "AŞAMA 2: İLK HARF AÇIK";
-  else lbl.textContent = "İPUCU TÜKENDİ";
+  const remaining = HINT_LIMIT - (activeHintState?.used ?? HINT_LIMIT);
+  $("hintCount").textContent = remaining ? `${remaining} İPUCU HAKKI` : "İPUCU TÜKENDİ";
+  $("hintButton").disabled = remaining === 0 || !!activeHintState?.meaning?.pending || completedGroups.has(current);
 }
 
 function giveHint() {
-  isCurrentPartFirstTry = false;
-  const wordGroups = [...document.querySelectorAll(".word-tiles-group")];
-  if (wordGroups.length === 0) return;
+  if (clipLoading || pendingClipReset?.clipId === currentDataFile) return false;
+  const state = activeHintState;
+  if (!state || state.used >= HINT_LIMIT || state.meaning?.pending || completedGroups.has(current)) return false;
 
-  if (hintStage === 0) {
-    // 1. Kademe: Dinamik Türkçe Anlam Balonunu aç
-    wordGroups.forEach(async (groupEl) => {
-      const rawWord = groupEl.dataset.word.toLowerCase();
-      const bubble = groupEl.querySelector(".hint-meaning-bubble");
-      if (bubble) {
-        bubble.textContent = "…";
-        bubble.style.display = "block";
-        const meaning = await fetchMeaning(rawWord);
-        bubble.textContent = meaning;
+  const wantsMeaning = state.used === HINT_LIMIT - 1;
+  const availableWords = hintWords();
+  const manualTarget = availableWords.includes(selectedHintWord) ? selectedHintWord : null;
+  const fallbackTarget = availableWords.find((word) => revealableTiles(word).length);
+  const target = manualTarget && (wantsMeaning || revealableTiles(manualTarget).length)
+    ? manualTarget : fallbackTarget;
+  if (!target) return false;
+
+  const key = hintWordKey(target);
+  const feedback = $("feedback");
+  feedback.className = "feedback partial";
+  if (wantsMeaning) {
+    state.meaning = { key, text: "…", pending: true };
+    showPartMeaning();
+    feedback.textContent = "İpucu: Türkçe anlam aranıyor…";
+    fetchMeaning(target.dataset.reviewWord || target.dataset.word).then((meaning) => {
+      const foundMeaning = meaning && meaning !== "bağlamdan çıkarınız";
+      if (foundMeaning) {
+        state.used++;
+        state.meaning = { key, text: meaning };
+      } else {
+        state.meaning = null;
+      }
+
+      if (activeHintState === state && !completedGroups.has(current)) {
+        if (foundMeaning) {
+          isCurrentPartFirstTry = false;
+          showPartMeaning();
+        } else {
+          const word = hintWords().find((element) => hintWordKey(element) === key);
+          const bubble = word?.querySelector(".hint-meaning-bubble");
+          if (bubble) bubble.style.display = "none";
+        }
+        if (feedback.textContent === "İpucu: Türkçe anlam aranıyor…") {
+          feedback.textContent = foundMeaning
+            ? `İpucu: Seçilen kelimenin Türkçesi: ${meaning}.`
+            : "Türkçe anlam bulunamadı. İpucu hakkın duruyor.";
+        }
+        updateHintButtonLabel();
       }
     });
-    hintStage = 1;
-    $("feedback").className = "feedback partial";
-    $("feedback").textContent = "İpucu: Eksik kelimelerin anlamları gösterildi.";
-  } else if (hintStage === 1) {
-    // 2. Kademe: İlk harfi otomatik yaz ve kilitle
-    wordGroups.forEach((groupEl) => {
-      const firstTile = groupEl.querySelector('.tile-char-input[data-char-index="0"]');
-      if (firstTile) {
-        firstTile.value = firstTile.dataset.expected;
-      }
-    });
-    hintStage = 2;
-    $("feedback").className = "feedback partial";
-    $("feedback").textContent = "İpucu: Kelimelerin ilk harfleri yerleştirildi.";
-  } else if (hintStage === 2) {
-    // 3. Kademe: Tüm kelimeleri tamamla
-    wordGroups.forEach((groupEl) => {
-      groupEl.querySelectorAll(".tile-char-input").forEach((inp) => {
-        inp.value = inp.dataset.expected;
-      });
-    });
-    hintStage = 3;
-    $("feedback").className = "feedback partial";
-    $("feedback").textContent = "İpucu: Kelimeler tamamlandı. Kontrol edebilirsin.";
+  } else {
+    isCurrentPartFirstTry = false;
+    state.used++;
+    const candidates = revealableTiles(target);
+    const tile = candidates[Math.floor(Math.random() * candidates.length)];
+    if (!state.letters.has(key)) state.letters.set(key, new Set());
+    state.letters.get(key).add(tile.dataset.charIndex);
+    applyLetterHint(tile);
+    if (document.activeElement === tile) {
+      const next = revealableTiles(target)[0] ?? availableWords
+        .filter((word) => word !== target).flatMap(revealableTiles)[0];
+      next?.focus();
+    }
+    feedback.textContent = "İpucu: Bir harf yerleştirildi.";
   }
   updateHintButtonLabel();
+  return true;
 }
 
 // ─── Cevap Kontrolü & Oyunlaştırma ────────────────────────────────────────────
@@ -509,12 +585,13 @@ function checkAnswer() {
 
   if (!allFilled) {
     feedback.className = "feedback partial";
-    feedback.textContent = `Eksik kelime${incompleteWords.length > 1 ? "ler" : ""}: ${incompleteWords.join(", ")}. Yeşil harfler doğru.`;
+    feedback.textContent = `${incompleteWords.length} kelime eksik. Boş kutuları doldur ve tekrar kontrol et.`;
     return;
   }
 
   if (allCorrect) {
     completedGroups.add(current);
+    updateHintButtonLabel();
     furthestGroup = Math.min(groups.length - 1, Math.max(furthestGroup, current + 1));
 
     // Streak (Seri) Güncelleme
@@ -544,7 +621,7 @@ function checkAnswer() {
           progressRevision: completedRevision,
           completed: true,
           firstTry: isCurrentPartFirstTry,
-          attempts: hintStage > 0 ? hintStage + 1 : 1
+          attempts: (activeHintState?.used ?? 0) + 1
         })
       }).catch(() => {
         if (currentDataFile === completedClipId && progressRevision === completedRevision
@@ -579,7 +656,7 @@ function checkAnswer() {
     isCurrentPartFirstTry = false;
     updateStreakUI();
     feedback.className = "feedback partial";
-    feedback.textContent = `Kontrol edilemeyen kelime${wrongWords.length > 1 ? "ler" : ""}: ${wrongWords.join(", ")}. Yeşil harfler doğru, kırmızıları tekrar dene.`;
+    feedback.textContent = `${wrongWords.length} kelimeyi tekrar dene. Yeşil harfler doğru.`;
     if (authToken && currentDataFile && wrongWords.length) {
       apiRequest('/api/review-items', {
         method: 'POST',
@@ -732,11 +809,6 @@ function setupKeyboardShortcuts() {
       e.preventDefault();
       play(true);
     }
-    // Tab tuşu: İpucu al
-    else if (e.key === "Tab") {
-      e.preventDefault();
-      giveHint();
-    }
   });
 }
 
@@ -745,6 +817,11 @@ $("listenButton").addEventListener("click", togglePlayPause);
 $("videoOverlay").addEventListener("click", togglePlayPause);
 $("checkButton").addEventListener("click", checkAnswer);
 $("hintButton").addEventListener("click", giveHint);
+$("fillSentence").addEventListener("keydown", (event) => {
+  if (event.key !== "Tab" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey
+      || event.isComposing || event.repeat || !event.target.matches(".tile-char-input")) return;
+  if (giveHint()) event.preventDefault();
+});
 
 $("prevPartButton").addEventListener("click", () => {
   if (current > 0) {
@@ -794,6 +871,7 @@ async function resetActiveClipProgress() {
   try {
     const result = await request;
     localStorage.removeItem(`subscript_last_group_${clipId}`);
+    clipHintStates.delete(clipId);
     if (!clipLoading && currentDataFile === clipId) {
       progressRevision = result.progressRevision;
       completedGroups = new Set();

@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/style.css?v=4" />
+    <link rel="stylesheet" href="/style.css?v=5" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
@@ -658,7 +658,7 @@
             <div class="answer-top">
               <span class="segment-number" id="segmentNumber">PARÇA 01</span>
               <div class="hint-status-wrap">
-                <span class="hint-count" id="hintCount">3 İPUCU HAKKI</span>
+                <span class="hint-count" id="hintCount" aria-live="polite">3 İPUCU HAKKI</span>
               </div>
             </div>
             <div class="fill-sentence" id="fillSentence" aria-label="Boşluk doldurma cümleleri"></div>
@@ -666,7 +666,7 @@
               <div class="shortcuts-legend">
                 <span class="shortcut-pill"><kbd>Space</kbd> Oynat</span>
                 <span class="shortcut-pill"><kbd>Enter</kbd> Kontrol Et</span>
-                <span class="shortcut-pill"><kbd>Tab</kbd> İpucu</span>
+                <span class="shortcut-pill"><kbd>Tab</kbd> Kutudayken ipucu</span>
               </div>
               <div class="action-buttons-group">
                 <button type="button" class="hint-button" id="hintButton">
@@ -767,7 +767,7 @@
       <canvas id="confettiCanvas"></canvas>
       </div>
     </main>
-    <script src="/app.js?v=4"></script>
+    <script src="/app.js?v=5"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>
