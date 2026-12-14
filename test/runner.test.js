@@ -9,13 +9,19 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const PORT = 8089;
-const BASE_URL = `http://localhost:${PORT}`;
-const testDatabaseFile = join(tmpdir(), `subscript.test.${Date.now()}.${process.pid}.sqlite`);
+const externalBaseUrl = process.env.SUBSCRIPT_TEST_BASE_URL;
+const BASE_URL = externalBaseUrl || `http://localhost:${PORT}`;
+const testDatabaseFile = (externalBaseUrl ? process.env.DATABASE_FILE : null) || join(tmpdir(), `subscript.test.${Date.now()}.${process.pid}.sqlite`);
 
 let serverProcess = null;
 
 // Test ortamı başlatma
 test.before(async () => {
+  if (externalBaseUrl) {
+    assert.match(externalBaseUrl, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
+    assert.ok(process.env.DATABASE_FILE, "External tests must use the same isolated database as the test server.");
+    return;
+  }
   await new Promise((resolve, reject) => {
     serverProcess = spawn("node", ["src/server.js"], {
       cwd: root,

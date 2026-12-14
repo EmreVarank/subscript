@@ -1,0 +1,42 @@
+name: Subscript production image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: subscript-production-image
+  cancel-in-progress: true
+
+jobs:
+  test-and-package:
+    if: github.ref == 'refs/heads/main' && vars.SUBSCRIPT_RELEASES_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: ghcr.io/emrevarank/subscript
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build release image
+        run: docker build --pull --label "org.opencontainers.image.revision=${GITHUB_SHA}" --tag "${IMAGE}:${GITHUB_SHA}" .
+      - name: Test the exact image without production data
+        run: bash ops/publish-checked-image.sh "${IMAGE}:${GITHUB_SHA}"
+      - name: Publish the tested image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker push "${IMAGE}:${GITHUB_SHA}"
+      - name: Record the immutable image digest
+        run: |
+          digest=$(docker image inspect "${IMAGE}:${GITHUB_SHA}" --format '{{index .RepoDigests 0}}')
+          [[ "$digest" =~ ^ghcr\.io/emrevarank/subscript@sha256:[0-9a-f]{64}$ ]]
+          printf 'Tested image: `%s`\n' "$digest" >> "$GITHUB_STEP_SUMMARY"

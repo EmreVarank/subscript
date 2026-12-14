@@ -4224,3 +4224,9 @@ body.dark-theme .profile-tip-card { background: rgba(232, 93, 63, .1); }
   .settings-nav-card a { flex: 1; text-align: center; }
 }
 }
+
+/* Başlangıç adımları ve kapatma düğmesi için ayrı alan. */
+.cinematic-stepper { padding-top: 30px; }
+.cinematic-step-list { grid-template-columns: repeat(2, 1fr); }
+.cinematic-step-item:nth-child(2) { justify-content: flex-end; text-align: right; }
+.cinematic-primary-btn:disabled { opacity: .5; cursor: not-allowed; }

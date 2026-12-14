@@ -101,10 +101,6 @@
               <span class="step-text">Seviye</span>
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/></svg>
             </li>
-            <li class="cinematic-step-item" data-step-indicator="2">
-              <span class="step-text">Hedefin</span>
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            </li>
             <li class="cinematic-step-item" data-step-indicator="3">
               <span class="step-text">Başlangıç klibi</span>
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
@@ -133,10 +129,10 @@
                 <p>Günlük basit konuşmalar, kısa ve net cümleler</p>
               </div>
             </button>
-            <button type="button" class="cinematic-level-card active" data-cinematic-level="B1">
+            <button type="button" class="cinematic-level-card" data-cinematic-level="B1">
               <span class="level-tag">B1</span>
               <div class="level-info">
-                <strong>Orta (Önerilen)</strong>
+                <strong>Orta</strong>
                 <p>Diziler, popüler sahneler ve doğal konuşma hızı</p>
               </div>
             </button>
@@ -157,56 +153,8 @@
           </div>
 
           <div class="cinematic-actions">
-            <button type="button" class="cinematic-primary-btn" id="cinematicLevelNextBtn">
+            <button type="button" class="cinematic-primary-btn" id="cinematicLevelNextBtn" disabled>
               Devam et <span>→</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Adım 2: Hedef, günlük süre ve favori dizi / film -->
-        <div class="cinematic-step-pane" id="cinematicStep2" hidden>
-          <p class="cinematic-eyebrow">KİŞİSELLEŞTİRME</p>
-          <h1 class="cinematic-title">Bugünkü planın nasıl olsun?</h1>
-          <p class="cinematic-desc">Hedefini ve ayırabileceğin süreyi seç; önerilerini buna göre şekillendirelim.</p>
-
-          <div class="cinematic-preference-group" aria-labelledby="cinematicGoalLabel">
-            <span class="cinematic-preference-label" id="cinematicGoalLabel">Önceliğin ne?</span>
-            <div class="cinematic-choice-grid" id="cinematicGoalOptions">
-              <button type="button" class="cinematic-choice-button active" data-learning-goal="listening">Dinleme</button>
-              <button type="button" class="cinematic-choice-button" data-learning-goal="speaking">Konuşma</button>
-              <button type="button" class="cinematic-choice-button" data-learning-goal="work">İş İngilizcesi</button>
-              <button type="button" class="cinematic-choice-button" data-learning-goal="travel">Seyahat</button>
-            </div>
-          </div>
-
-          <div class="cinematic-preference-group" aria-labelledby="cinematicMinutesLabel">
-            <span class="cinematic-preference-label" id="cinematicMinutesLabel">Günde ne kadar zaman ayırabilirsin?</span>
-            <div class="cinematic-choice-grid cinematic-minutes-grid" id="cinematicMinutesOptions">
-              <button type="button" class="cinematic-choice-button" data-daily-minutes="5">5 dk</button>
-              <button type="button" class="cinematic-choice-button active" data-daily-minutes="10">10 dk</button>
-              <button type="button" class="cinematic-choice-button" data-daily-minutes="15">15 dk</button>
-              <button type="button" class="cinematic-choice-button" data-daily-minutes="20">20 dk</button>
-              <button type="button" class="cinematic-choice-button" data-daily-minutes="30">30 dk</button>
-            </div>
-          </div>
-
-          <div class="cinematic-request-box">
-            <div class="cinematic-notice-badge">
-              <span class="notice-icon">✨</span>
-              <span>İstersen favori dizi veya filmini de ekle; kütüphaneyi buna göre büyütelim.</span>
-            </div>
-
-            <div class="cinematic-input-wrap">
-              <label for="cinematicFavMediaInput">Favori dizi ya da filmlerin:</label>
-              <input type="text" id="cinematicFavMediaInput" placeholder="Örn: Breaking Bad, Peaky Blinders, The Office, Friends, Interstellar..." autocomplete="off" />
-            </div>
-          </div>
-
-          <div class="cinematic-actions">
-            <button type="button" class="cinematic-back-btn" id="cinematicFavBackBtn">← Geri</button>
-            <button type="button" class="cinematic-skip-btn" id="cinematicFavSkipBtn">Şimdilik geç</button>
-            <button type="button" class="cinematic-primary-btn" id="cinematicFavNextBtn">
-              Önerileri Gör <span>↗</span>
             </button>
           </div>
         </div>
@@ -219,7 +167,7 @@
               <h1 class="cinematic-title">Hangi kliple başlamak istersin?</h1>
               <p class="cinematic-desc"><strong id="cinematicChosenLevelTag">B1</strong> seviyen için önerilen klipler ve kütüphanemizdeki diğer parçalar.</p>
             </div>
-            <button type="button" class="cinematic-back-btn" id="cinematicLibBackBtn">← Tercihleri Değiştir</button>
+            <button type="button" class="cinematic-back-btn" id="cinematicLibBackBtn">← Seviyeyi değiştir</button>
           </div>
 
           <!-- Önerilerimiz -->

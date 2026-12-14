@@ -2345,7 +2345,7 @@ async function init() {
 
 // ─── Sinematik Karşılama & Başlangıç Kütüphanesi ─────────────────────────────
 const LEVEL_RANKS = { "A1": 0, "A2": 1, "B1": 2, "B2": 3, "C1": 4 };
-let cinematicSelectedLevel = "B1";
+let cinematicSelectedLevel = null;
 let cinematicLearningGoal = "listening";
 let cinematicDailyMinutes = 10;
 
@@ -2391,7 +2391,8 @@ function setupCinematicOnboarding() {
     card.addEventListener("click", () => {
       levelCards.forEach((c) => c.classList.remove("active"));
       card.classList.add("active");
-      cinematicSelectedLevel = card.dataset.cinematicLevel || "B1";
+      cinematicSelectedLevel = card.dataset.cinematicLevel;
+      if (levelNextBtn) levelNextBtn.disabled = false;
     });
   });
 
@@ -2410,11 +2411,15 @@ function setupCinematicOnboarding() {
   });
 
   if (levelNextBtn) {
-    levelNextBtn.addEventListener("click", () => setStep(2));
+    levelNextBtn.addEventListener("click", () => {
+      if (!cinematicSelectedLevel) return;
+      saveLevel(cinematicSelectedLevel).catch(() => {});
+      setStep(3);
+    });
   }
 
   if (favBackBtn) favBackBtn.addEventListener("click", () => setStep(1));
-  if (libBackBtn) libBackBtn.addEventListener("click", () => setStep(2));
+  if (libBackBtn) libBackBtn.addEventListener("click", () => setStep(1));
 
   async function finishStep2(skipMedia) {
     const favMedia = skipMedia ? "" : (favInput ? favInput.value.trim() : "");
@@ -2463,6 +2468,8 @@ function openCinematicOnboarding() {
 
   if (authUser?.level) {
     cinematicSelectedLevel = authUser.level;
+    const nextButton = $("cinematicLevelNextBtn");
+    if (nextButton) nextButton.disabled = false;
     document.querySelectorAll("[data-cinematic-level]").forEach((c) => {
       c.classList.toggle("active", c.dataset.cinematicLevel === authUser.level);
     });
