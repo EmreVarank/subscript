@@ -8,11 +8,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/style.css?v=11" />
+    <link rel="stylesheet" href="/style.css?v=12" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
     <link rel="stylesheet" href="/admin.css?v=1" />
+    <link rel="stylesheet" href="/profile.css?v=2" />
   </head>
   <body>
     <div class="app-loader" id="appLoader" role="status" aria-live="polite" aria-busy="true">
@@ -294,26 +295,7 @@
                 <button type="submit" class="settings-primary-button">Profil bilgilerini kaydet</button>
               </form>
               <div class="settings-divider"></div>
-              <div class="profile-avatar-builder">
-                <div class="profile-avatar-builder-heading">
-                  <div><p class="eyebrow">PROFİL AVATARI</p><h2>Avatarını oluştur</h2></div>
-                  <span class="profile-section-icon">✦</span>
-                </div>
-                <div class="avatar-studio">
-                  <div class="avatar-studio-preview"><span class="avatar avatar-generator-preview" id="avatarGeneratorPreview">S</span></div>
-                  <div class="avatar-studio-controls">
-                    <div class="avatar-studio-tabs" role="tablist">
-                      <button type="button" class="avatar-tab active" data-avatar-tab="skin">Ten</button><button type="button" class="avatar-tab" data-avatar-tab="body">Vücut</button><button type="button" class="avatar-tab" data-avatar-tab="hair">Saç</button><button type="button" class="avatar-tab" data-avatar-tab="face">Yüz</button>
-                    </div>
-                    <div class="avatar-option-panel active" data-avatar-panel="skin"><p>Ten rengi</p><div class="avatar-swatch-grid"><button data-avatar-color="violet" class="avatar-swatch violet"></button><button data-avatar-color="sunset" class="avatar-swatch sunset"></button><button data-avatar-color="mint" class="avatar-swatch mint"></button><button data-avatar-color="ocean" class="avatar-swatch ocean"></button></div></div>
-                    <div class="avatar-option-panel" data-avatar-panel="body"><p>Karakter tipi</p><div class="dicebear-style-grid"><button type="button" class="dicebear-style-option" data-avatar-style="adventurer">Klasik</button><button type="button" class="dicebear-style-option" data-avatar-style="lorelei">Yumuşak</button><button type="button" class="dicebear-style-option" data-avatar-style="notionists">Modern</button></div></div>
-                    <div class="avatar-option-panel" data-avatar-panel="hair"><p>Saç stili</p><div class="dicebear-style-grid"><button type="button" class="dicebear-style-option" data-avatar-style="fun-emoji">Kısa</button><button type="button" class="dicebear-style-option" data-avatar-style="pixel-art">Uzun</button><button type="button" class="dicebear-style-option" data-avatar-style="bottts">Fütüristik</button></div></div>
-                    <div class="avatar-option-panel" data-avatar-panel="face"><p>Yüz ifadesi</p><label for="avatarSeedInput">Karakter adı</label><div class="dicebear-seed-row"><input id="avatarSeedInput" type="text" maxlength="64" placeholder="Örn. Emre" /><button type="button" class="dicebear-random-button" id="randomAvatarSeed">↻</button></div></div>
-                    <button type="button" class="settings-primary-button" id="saveAvatarButton">Avatarı kaydet</button>
-                    <p class="settings-message" id="avatarSaveMessage" role="status"></p>
-                    <p class="dicebear-attribution">subscript için tasarlanmış özgün avatarlar</p>
-                </div>
-              </div>
+              <button type="button" class="edit-face-link" data-edit-face><span class="avatar" id="settingsFace"></span> Avatarını düzenle <span>→</span></button>
               <div class="settings-divider"></div>
               <form id="updatePasswordForm" class="settings-form">
                 <label for="settingsCurrentPass">Şifre değiştir</label>
@@ -407,64 +389,44 @@
             <input type="checkbox" id="themeToggle" aria-label="Koyu temaya geç" />
             <span aria-hidden="true"></span>
           </label>
-          <button class="header-profile-button" type="button" id="headerProfileButton" aria-label="Profil menüsünü aç">
+          <button class="header-profile-button" type="button" id="headerProfileButton" aria-controls="profileMenu" aria-expanded="false" aria-label="Profil menüsünü aç">
             <span class="avatar avatar-small" id="headerAvatar">S</span>
             <span class="header-profile-name" id="headerProfileName">Misafir</span>
             <span class="profile-chevron">⌄</span>
           </button>
           <div class="profile-menu" id="profileMenu" hidden>
-            <div class="profile-card" id="profileIdentityCard">
-              <div class="card__img" aria-hidden="true">
-                <svg viewBox="0 0 540 220" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-                  <defs>
-                    <linearGradient id="profileCardGradient" x1="0" x2="1" y1="0" y2="1">
-                      <stop offset="0" stop-color="#ffffff"/>
-                      <stop offset=".52" stop-color="#ffb39e"/>
-                      <stop offset="1" stop-color="#fc726e"/>
-                    </linearGradient>
-                    <pattern id="profileCardPattern" width="120" height="100" patternUnits="userSpaceOnUse">
-                      <path d="M0 100 60 0l60 100H0ZM60 0l60 100" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2"/>
-                      <path d="M0 0 60 100 120 0" fill="none" stroke="#444" stroke-opacity=".16" stroke-width="2"/>
-                    </pattern>
-                  </defs>
-                  <rect width="540" height="220" fill="url(#profileCardGradient)"/>
-                  <rect width="540" height="220" fill="url(#profileCardPattern)"/>
-                </svg>
-              </div>
-              <div class="card__avatar">
-                <span class="avatar avatar-profile" id="menuAvatar">S</span>
-              </div>
-              <div class="card__title" id="menuProfileName">Misafir</div>
-              <div class="card__subtitle" id="menuProfileLevel">İngilizce · Başlangıç</div>
+            <div class="menu-person" id="profileIdentityCard">
+              <span class="avatar" id="menuAvatar"></span>
+              <div><strong id="menuProfileName"></strong><small id="menuProfileLevel"></small></div>
             </div>
-            <button type="button" data-profile-action="profile">Profilimi görüntüle</button>
-            <button type="button" data-profile-action="settings">Ayarlar</button>
+            <button type="button" data-profile-action="profile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2 M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg>Profilim</button>
+            <button type="button" data-edit-face><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 16 16 3l5 5-13 13H3z M13 6l5 5"/></svg>Avatarımı düzenle</button>
+            <button type="button" data-profile-action="settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h9m4 0h5M3 17h4m4 0h10M16 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Ayarlar</button>
             <button type="button" id="profileLogin">Giriş yap</button>
             <button type="button" id="profileRegister">Kayıt ol</button>
-            <button type="button" class="profile-logout" id="profileLogout" hidden>Oturumu kapat</button>
+            <button type="button" class="profile-logout" id="profileLogout" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5"/></svg>Oturumu kapat</button>
           </div>
         </div>
       </header>
 
       <section class="profile-view" id="profileView" hidden>
+        <section class="person-banner">
+          <button type="button" class="face-edit" data-edit-face aria-label="Avatarını düzenle">
+            <span class="avatar" id="profilePageAvatar"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m4 15 11-11 5 5-11 11-6 1zm12-12 1-1q1-1 2 0l3 3q1 1 0 2l-1 1z"/></svg>
+          </button>
+          <div><h1 id="profilePageName"></h1><p id="profilePageEmail"></p>
+            <div class="person-meta"><span id="profilePageLevel"></span><span><b id="profileCompletedCount">0</b> parça tamamlandı</span></div>
+          </div>
+        </section>
+        <section class="scoreboard" aria-label="İstatistikler">
+          <div><svg viewBox="0 0 48 48"><path fill="#f47539" d="M12 17q1 7 5 7Q14 11 28 2q-2 10 6 15l3-7Q53 39 27 46 1 48 6 25Z"/><path fill="#ffd263" d="M17 38q-1-5 8-14 0 5 5 9 6 11-6 12-6-1-7-7"/></svg><strong id="profileStreak">0</strong><small>Seri (gün)</small></div>
+          <div><svg viewBox="0 0 48 48"><path d="M6 29V21a18 18 0 0 1 36 0v8" fill="none" stroke="#5269c8" stroke-width="6"/><rect x="2" y="20" width="15" height="23" rx="6" fill="#798ff5"/><rect x="31" y="20" width="15" height="23" rx="6" fill="#798ff5"/><path stroke="#ced9ff" stroke-width="3" stroke-linecap="round" d="M7 26v8m29-8v8"/></svg><strong id="profileMinutes">0</strong><small>Tahmini süre (dk)</small></div>
+          <div><svg viewBox="0 0 48 48"><circle cx="22" cy="26" r="21" fill="#2da982"/><circle cx="22" cy="26" r="14" fill="white"/><circle cx="22" cy="26" r="8" fill="#2da982"/><path fill="#16594c" d="M21 24 34 11V6l8-6v7h6l-6 8h-5L24 28Z"/></svg><strong id="profileAccuracy">—</strong><small>İlk denemede doğru</small></div>
+          <div><svg viewBox="0 0 48 48"><path fill="#e89415" d="M24 3 32 16 47 19 36 31 38 46 24 39 10 46 12 31 1 19 16 16Z"/><path fill="#ffca38" d="M24 1 32 14 47 17 35 28 38 43 24 35 10 43 13 28 1 17 16 14Z"/><path fill="#fff6bb" d="M24 10 20 20 10 21 18 16Z"/></svg><strong id="profilePoints">0</strong><small>Toplam puan</small></div>
+        </section>
         <div class="profile-view-grid">
           <div class="profile-main-column">
-            <section class="profile-hero-card">
-              <div class="profile-identity">
-                <span class="avatar avatar-profile-page" id="profilePageAvatar">S</span>
-                <div>
-                  <h1 id="profilePageName">Misafir</h1>
-                  <p id="profilePageEmail">Misafir olarak devam ediyorsun</p>
-                  <p class="profile-member-date">Dinleme laboratuvarına hoş geldin</p>
-                </div>
-              </div>
-              <div class="profile-meta-row">
-                <span><strong id="profileClipCount">5</strong> Klip</span>
-                <span><strong id="profileCompletedCount">0</strong> Tamamlanan</span>
-                <span id="profilePageLevel">Seviye seçilmedi</span>
-              </div>
-            </section>
-
             <section class="profile-section-card saved-items-card" id="savedItemsCard" hidden>
               <div class="profile-section-heading">
                 <div><p class="eyebrow">KAYDEDİLENLER</p><h2>Sonra dönmek istediklerin</h2></div>
@@ -474,30 +436,10 @@
               <div class="saved-items-list" id="savedItemsList"></div>
             </section>
 
-            <section class="profile-section-card">
-              <div class="profile-section-heading">
-                <div>
-                  <p class="eyebrow">İLERLEMEN</p>
-                  <h2>İstatistikler</h2>
-                </div>
-                <span class="profile-section-icon">↗</span>
-              </div>
-              <div class="profile-stats-grid">
-                <div class="profile-stat-card"><span class="profile-stat-icon">◷</span><strong id="profileMinutes">0</strong><small>Dinleme dakikası</small></div>
-                <div class="profile-stat-card"><span class="profile-stat-icon">✓</span><strong id="profileAccuracy">—</strong><small>Ortalama doğruluk</small></div>
-                <div class="profile-stat-card"><span class="profile-stat-icon">🔥</span><strong id="profileStreak">0</strong><small>Mevcut seri</small></div>
-                <div class="profile-stat-card"><span class="profile-stat-icon">★</span><strong id="profilePoints">0</strong><small>Toplam puan</small></div>
-              </div>
-            </section>
-
-            <section class="profile-section-card weekly-goal-card" aria-labelledby="weeklyGoalTitle">
-              <div class="profile-section-heading">
-                <div><p class="eyebrow">BU HAFTA</p><h2 id="weeklyGoalTitle">Kısa pratik hedefin</h2></div>
-                <span class="weekly-goal-count" id="weeklyGoalCount">0 / 3 gün</span>
-              </div>
-              <p class="weekly-goal-copy" id="weeklyGoalCopy">Bu hafta 3 farklı günde birer parça tamamla.</p>
-              <div class="weekly-goal-track" aria-hidden="true"><div class="weekly-goal-fill" id="weeklyGoalFill"></div></div>
-              <p class="weekly-goal-note" id="weeklyGoalNote">Küçük, sürdürülebilir hedefler için tasarlandı.</p>
+            <section class="profile-section-card week-panel" aria-labelledby="weeklyGoalTitle">
+              <div class="week-title"><h2 id="weeklyGoalTitle">Haftalık hedef</h2><b id="weeklyGoalCount">0 / 3 gün</b></div>
+              <p id="weeklyGoalCopy"></p>
+              <div id="weekCalendar"></div>
             </section>
 
             <section class="profile-section-card review-queue-card" id="reviewQueueCard" hidden>
@@ -513,12 +455,12 @@
               <div class="profile-section-heading">
                 <div>
                   <p class="eyebrow">HEDEFLER</p>
-                  <h2>Başarılar</h2>
+                  <h2>Rozetlerim</h2>
                 </div>
-                <span class="profile-section-link">CANLI</span>
+                <span class="profile-section-link" id="badgeCount"></span>
               </div>
               <div class="profile-achievement-list">
-                <div class="profile-achievement" id="achievementFirst"><span class="achievement-badge">🎧</span><div><strong>İlk dinleme</strong><small>Bir parçayı tamamla</small></div><span class="achievement-status" id="achievementFirstStatus">Başla</span></div>
+                <div class="profile-achievement" id="achievementFirst"><span class="achievement-badge">🎧</span><div><strong>İlk dinleme</strong><small>Bir parçayı tamamla</small></div><span class="achievement-status" id="achievementFirstStatus">0 / 1</span></div>
                 <div class="profile-achievement" id="achievementHunter"><span class="achievement-badge">⚡</span><div><strong>Kelime avcısı</strong><small>10 parçayı tamamla</small></div><span class="achievement-status" id="achievementHunterStatus">0 / 10</span></div>
                 <div class="profile-achievement" id="achievementRegular"><span class="achievement-badge">🏆</span><div><strong>Düzenli öğrenci</strong><small>3 gün üst üste pratik yap</small></div><span class="achievement-status" id="achievementRegularStatus">0 / 3</span></div>
               </div>
@@ -528,13 +470,13 @@
           <aside class="profile-side-column">
             <section class="profile-section-card profile-resume-card">
               <div class="profile-resume-topline">
-                <span class="profile-resume-icon" aria-hidden="true">🎬</span>
-                <span class="profile-resume-badge">DEVAM ET</span>
+                <span class="profile-resume-icon" aria-hidden="true">▶</span>
+                <span class="profile-resume-badge">DİNLEME</span>
               </div>
               <p class="eyebrow">SON ÇALIŞMAN</p>
               <h2 id="profileResumeTitle">Henüz başlamadın</h2>
               <p id="profileResumeMeta">Bir klip seçerek ilk pratiğine başlayabilirsin.</p>
-              <button type="button" class="profile-action-button" data-section="learn">Çalışmaya dön <span>→</span></button>
+              <button type="button" class="profile-action-button" data-section="learn"><span id="profileResumeAction">Çalışmaya dön</span> <span>→</span></button>
             </section>
             <section class="profile-section-card profile-about-card">
               <p class="eyebrow">PROFİL</p>
@@ -735,7 +677,25 @@
       <canvas id="confettiCanvas"></canvas>
       </div>
     </main>
-    <script src="/app.js?v=10"></script>
+    <dialog id="faceEditor" aria-labelledby="faceTitle">
+      <header><h2 id="faceTitle">Avatarını düzenle</h2><button id="closeFace" aria-label="Kapat">×</button></header>
+      <div class="face-layout">
+        <div class="face-display">
+          <div id="facePreview"></div>
+          <button id="shuffleFace">↻ Rastgele</button>
+        </div>
+        <div class="face-options">
+          <div class="face-tabs">
+            <button data-face-tab="0">Yüz</button><button data-face-tab="1">Saç</button><button data-face-tab="2">Göz</button><button data-face-tab="3">İfade</button>
+          </div>
+          <div id="faceChoices"></div>
+        </div>
+      </div>
+      <p id="avatarSaveMessage" role="status"></p>
+      <footer><button id="resetFace">Geri al</button><button id="saveAvatarButton">Avatarı kaydet</button></footer>
+    </dialog>
+    <script src="/profile.js?v=2"></script>
+    <script src="/app.js?v=11"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>

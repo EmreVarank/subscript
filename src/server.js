@@ -1162,8 +1162,11 @@ async function api(req, res, url) {
     const [year, month, day] = todayKey.split("-").map(Number);
     const utcToday = new Date(Date.UTC(year, month - 1, day));
     utcToday.setUTCDate(utcToday.getUTCDate() - ((utcToday.getUTCDay() + 6) % 7));
-    const weekStart = utcToday.toISOString().slice(0, 10);
-    const weeklyActiveDays = [...daySet].filter((date) => date >= weekStart && date <= todayKey).length;
+    const week = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(utcToday.getTime() + index * 86400000).toISOString().slice(0, 10);
+      return { date, active: daySet.has(date), today: date === todayKey };
+    });
+    const weeklyActiveDays = week.filter(day => day.active).length;
     const weeklyGoal = 3;
     const today    = new Date();
     let checkDate  = new Date(today);
@@ -1191,6 +1194,7 @@ async function api(req, res, url) {
       dailyGoalPercent,
       lastActiveDate,
       isReturnDay,
+      week,
       weeklyActiveDays,
       weeklyGoal,
       lastProgress: lastProgress

@@ -836,7 +836,7 @@ function launchConfetti() {
 function setupKeyboardShortcuts() {
   window.addEventListener("keydown", (e) => {
     // Sadece öğrenme sayfasındayken kısayollar geçerlidir
-    if (sectionForPath(window.location.pathname) !== "learn" || $("libraryModal")?.open) return;
+    if (sectionForPath(window.location.pathname) !== "learn" || $("libraryModal")?.open || $("faceEditor").open) return;
     const targetTag = e.target.tagName.toLowerCase();
     if (targetTag === "input" || targetTag === "textarea" || targetTag === "button" || targetTag === "a") return;
 
@@ -1222,17 +1222,27 @@ async function loadUserStats() {
   try {
     const stats = await apiRequest('/api/stats');
     if ($('profileMinutes')) $('profileMinutes').textContent = Math.round(stats.totalMinutes || 0);
-    if ($('profileAccuracy')) $('profileAccuracy').textContent = stats.accuracy ? `%${Math.round(stats.accuracy)}` : '—';
+    if ($('profileAccuracy')) $('profileAccuracy').textContent = stats.totalCompleted ? `%${Math.round(stats.accuracy)}` : '—';
     if ($('profileStreak')) $('profileStreak').textContent = stats.currentStreak || 0;
     if ($('profilePoints')) $('profilePoints').textContent = stats.totalPoints || 0;
     if ($('profileCompletedCount')) $('profileCompletedCount').textContent = stats.totalCompleted || 0;
     const weeklyGoal = Number(stats.weeklyGoal) || 3;
-    const weeklyActiveDays = Math.min(Number(stats.weeklyActiveDays) || 0, weeklyGoal);
-    const weeklyPercent = Math.min(100, Math.round((weeklyActiveDays / weeklyGoal) * 100));
-    if ($("weeklyGoalCount")) $("weeklyGoalCount").textContent = `${weeklyActiveDays} / ${weeklyGoal} gün`;
-    if ($("weeklyGoalFill")) $("weeklyGoalFill").style.width = `${weeklyPercent}%`;
-    if ($("weeklyGoalCopy")) $("weeklyGoalCopy").textContent = weeklyActiveDays >= weeklyGoal ? "Bu haftaki hedefini tamamladın. İstersen ritmini koruyabilirsin." : `Bu hafta ${weeklyGoal - weeklyActiveDays} gün daha kısa bir pratik yap.`;
-    if ($("weeklyGoalNote")) $("weeklyGoalNote").textContent = weeklyActiveDays >= weeklyGoal ? "Hedef tamamlandı — ekstra çalışma tamamen senin seçimin." : "Hedef, baskı yaratmadan düzen kurmana yardımcı olur.";
+    const days = Number(stats.weeklyActiveDays) || 0;
+    $("weeklyGoalCount").textContent = days >= weeklyGoal ? days + " gün ✓" : days + " / " + weeklyGoal + " gün";
+    $("weeklyGoalCopy").textContent = days >= weeklyGoal
+      ? "Hedef tamam! Bu hafta " + days + " gün pratik yaptın."
+      : "Hedefine ulaşmak için " + (weeklyGoal - days) + " farklı günde birer parça tamamla.";
+    $("weekCalendar").replaceChildren(...(stats.week || []).map((day, i) => {
+      const cell = document.createElement("div");
+      const label = ["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"][i];
+      cell.classList.toggle("today", day.today);
+      cell.classList.toggle("active", day.active);
+      cell.setAttribute("aria-label", [label, day.date, day.today ? "Bugün" : "", day.active ? "Tamamlandı" : ""].join(" "));
+      const mark = document.createElement("b");
+      mark.textContent = day.active ? "✓" : Number(day.date.slice(-2));
+      cell.append(label, mark);
+      return cell;
+    }));
     const completed = Number(stats.totalCompleted) || 0;
     const streak = Number(stats.currentStreak) || 0;
     const updateAchievement = (cardId, statusId, reached, progress) => {
@@ -1241,9 +1251,11 @@ async function loadUserStats() {
       if (card) card.classList.toggle("is-earned", reached);
       if (status) status.textContent = reached ? "Kazanıldı" : progress;
     };
-    updateAchievement("achievementFirst", "achievementFirstStatus", completed >= 1, "Başla");
+    updateAchievement("achievementFirst", "achievementFirstStatus", completed >= 1, "0 / 1");
     updateAchievement("achievementHunter", "achievementHunterStatus", completed >= 10, `${Math.min(completed, 10)} / 10`);
     updateAchievement("achievementRegular", "achievementRegularStatus", streak >= 3, `${Math.min(streak, 3)} / 3`);
+    $("badgeCount").textContent = document.querySelectorAll(".profile-achievement.is-earned").length + " / 3";
+    $("profileResumeAction").textContent = stats.lastProgress ? "Çalışmaya dön" : "Pratiğe başla";
     if ($("profileResumeTitle") && stats.lastProgress) {
       $("profileResumeTitle").textContent = stats.lastProgress.clipTitle;
       $("profileResumeMeta").textContent =
@@ -1346,7 +1358,7 @@ async function loadSavedItems() {
 
 function updateProfileUI() {
   const isAuthenticated = Boolean(authToken && authUser);
-  const name = isAuthenticated ? authUser.name : "Misafir";
+  const name = isAuthenticated ? (authUser.displayName || authUser.name) : "Misafir";
   const level = isAuthenticated ? authUser.level : "";
   const dailyMinutes = isAuthenticated ? Number(authUser.dailyMinutes || 10) : 10;
   const dailyGoal = isAuthenticated ? authUser.learningGoal : "listening";
@@ -1359,14 +1371,13 @@ function updateProfileUI() {
   const [dailyPlanTitle, dailyPlanDescription] = dailyPlanCopy[dailyGoal] || dailyPlanCopy.listening;
   const language = localStorage.getItem("subscript_language") || "en";
   const flags = { en: "🇬🇧", de: "🇩🇪", fr: "🇫🇷", es: "🇪🇸" };
-  const initial = getInitials(name);
   document.querySelectorAll(".avatar").forEach((avatar) => {
     avatar.hidden = !isAuthenticated;
   });
-  if (isAuthenticated) applyAvatarStyle(initial);
+  if (isAuthenticated) applyAvatarStyle();
   $("headerProfileName").textContent = isAuthenticated ? name : "Giriş yap";
   $("menuProfileName").textContent = name;
-  $("menuProfileLevel").textContent = level ? `İngilizce · ${level}` : "Giriş yaparak profilini görüntüle";
+  $("menuProfileLevel").textContent = level ? `İngilizce · ${level}` : "İngilizce";
   $("profileIdentityCard").hidden = !isAuthenticated;
   document.querySelectorAll("[data-profile-action]").forEach((button) => {
     button.hidden = !isAuthenticated;
@@ -1383,50 +1394,6 @@ function updateProfileUI() {
   if ($("profileDailyPlanCopy")) $("profileDailyPlanCopy").textContent = dailyPlanDescription;
   if ($("profileLevel")) $("profileLevel").textContent = level || "Seçilmedi";
   if ($("profileLanguage")) $("profileLanguage").textContent = `${flags[language] || flags.en} İngilizce`;
-}
-
-function getInitials(name) {
-  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "S";
-  if (parts.length === 1) return Array.from(parts[0]).slice(0, 2).join("").toUpperCase();
-  return `${Array.from(parts[0])[0] || ""}${Array.from(parts[parts.length - 1])[0] || ""}`.toUpperCase();
-}
-
-function applyAvatarStyle(initials) {
-  const color = authUser?.avatarColor || localStorage.getItem("subscript_avatar_color") || "violet";
-  const avatarStyle = authUser?.avatarStyle || "lorelei";
-  const avatarSeed = authUser?.avatarSeed || authUser?.name || initials || "subscript";
-  const avatarUrl = buildDicebearUrl(avatarStyle, avatarSeed);
-  const profilePhotos = {
-    violet: { alt: "Priya Natarajan", src: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=160&h=160" },
-    ocean: { alt: "Marcus Boyle", src: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=160&h=160" },
-    sunset: { alt: "Freya Lindqvist", src: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=160&h=160" },
-    mint: { alt: "Owen Baptiste", src: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=160&h=160" }
-  };
-  const profilePhoto = profilePhotos[color] || profilePhotos.violet;
-  document.querySelectorAll(".avatar").forEach((avatar) => {
-    avatar.replaceChildren();
-    avatar.classList.remove("avatar-color-violet", "avatar-color-ocean", "avatar-color-sunset", "avatar-color-mint", "avatar-color-rose", "avatar-color-slate");
-    avatar.classList.add(`avatar-color-${color}`);
-    const isHeaderAvatar = avatar.id === "headerAvatar" || avatar.id === "menuAvatar";
-    const image = document.createElement("img");
-    image.className = isHeaderAvatar ? "avatar-image avatar-photo" : "avatar-image";
-    image.src = avatarUrl;
-    image.alt = `${avatarSeed} avatarı`;
-    image.addEventListener("error", () => {
-      image.remove();
-      avatar.textContent = initials;
-    }, { once: true });
-    avatar.append(image);
-  });
-}
-
-function buildDicebearUrl(style, seed) {
-  const skin = { violet: "#754438", ocean: "#9a5f45", sunset: "#704238", mint: "#87503e", rose: "#61372e", slate: "#8b5b49" }[authUser?.avatarColor] || "#754438";
-  const shirt = { violet: "#a855f7", ocean: "#38bdf8", sunset: "#f97316", mint: "#34d399", rose: "#fb7185", slate: "#64748b" }[authUser?.avatarColor] || "#a855f7";
-  const hair = style === "fun-emoji" ? `<circle cx="45" cy="48" r="16" fill="#2a1816"/><circle cx="70" cy="35" r="18" fill="#2a1816"/><circle cx="95" cy="48" r="16" fill="#2a1816"/>` : style === "pixel-art" ? `<path fill="#321d1a" d="M32 48q4-28 38-28t38 28v42H32z"/>` : style === "bottts" ? `<path fill="#4f46e5" d="M28 50q5-30 42-30t42 30H28z"/><path fill="#3730a3" d="M70 42h52v12H70z"/>` : `<path fill="#35201c" d="M34 50q3-30 36-30t36 30v15H34z"/>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 160"><rect width="140" height="160" rx="18" fill="#edf0f2"/><path fill="${shirt}" d="M22 160q8-52 48-52t48 52z"/><circle cx="70" cy="70" r="37" fill="${skin}"/>${hair}<circle cx="57" cy="72" r="6" fill="#fff"/><circle cx="83" cy="72" r="6" fill="#fff"/><circle cx="58" cy="73" r="2"/><circle cx="84" cy="73" r="2"/><path d="M59 92q11 9 22 0" fill="none" stroke="#4b241f" stroke-width="4" stroke-linecap="round"/></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
 function routeForSection(section) {
@@ -1634,7 +1601,18 @@ async function ensureLearnView() {
   return learnViewLoading;
 }
 
+function closeProfileMenu() {
+  $("profileMenu").hidden = true;
+  $("headerProfileButton").setAttribute("aria-expanded", "false");
+}
+
 function setupNavigation() {
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !$("profileMenu").hidden) {
+      closeProfileMenu();
+      $("headerProfileButton").focus();
+    }
+  });
   const settingsView = $("settingsView");
   const appContent = document.querySelector(".app-content");
   const appHeader = document.querySelector(".app-header");
@@ -1656,6 +1634,7 @@ function setupNavigation() {
     }
     const menu = $("profileMenu");
     menu.hidden = !menu.hidden;
+    $("headerProfileButton").setAttribute("aria-expanded", String(!menu.hidden));
   });
   $("profileLogin").addEventListener("click", openLoginModal);
   $("profileRegister").addEventListener("click", openRegisterModal);
@@ -1759,7 +1738,7 @@ function setupNavigation() {
 
   $("appleLoginButton").addEventListener("click", handleAppleLogin);
   document.addEventListener("click", (event) => {
-    if (!event.target.closest(".header-profile-wrap")) $("profileMenu").hidden = true;
+    if (!event.target.closest(".header-profile-wrap")) closeProfileMenu();
   });
   document.querySelectorAll(".side-nav-item, [data-profile-action], .profile-action-button").forEach((item) => {
     item.addEventListener("click", (event) => {
@@ -1767,7 +1746,7 @@ function setupNavigation() {
         event.preventDefault();
       }
       const section = item.dataset.section || item.dataset.profileAction;
-      $("profileMenu").hidden = true;
+      closeProfileMenu();
       if (section === "settings") {
         openSettingsModal("account");
       } else if (section === "learn" || section === "profile" || section === "admin") {
@@ -1782,18 +1761,10 @@ function setupNavigation() {
       window.location.replace("/");
       return;
     }
-    $("profileMenu").hidden = true;
+    closeProfileMenu();
     $("settingsNameInput").value = authUser?.name || localStorage.getItem("subscript_name") || "";
     if ($("settingsDisplayNameInput")) $("settingsDisplayNameInput").value = authUser?.displayName || authUser?.name || "";
     if ($("settingsEmailInput")) $("settingsEmailInput").value = authUser?.email || "";
-    document.querySelectorAll("[data-avatar-color]").forEach((button) => {
-      button.classList.toggle("selected", button.dataset.avatarColor === (authUser?.avatarColor || "violet"));
-    });
-    if ($("avatarSeedInput")) $("avatarSeedInput").value = authUser?.avatarSeed || authUser?.name || "";
-    document.querySelectorAll("[data-avatar-style]").forEach((button) => {
-      button.classList.toggle("selected", button.dataset.avatarStyle === (authUser?.avatarStyle || "lorelei"));
-    });
-    updateAvatarGeneratorPreview();
     $("settingsCurrentPass").value = "";
     $("settingsNewPass").value = "";
     $("settingsPassMsg").textContent = "";
@@ -1865,100 +1836,7 @@ function setupNavigation() {
     try { await apiRequest("/api/profile", { method: "DELETE", body: JSON.stringify({ password }) }); window.location.href = "/"; } catch (error) { showAppNotice(error.message); }
   });
 
-  document.querySelectorAll("[data-avatar-color]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      if (!authUser) return;
-      try {
-        const res = await apiRequest("/api/profile/update", {
-          method: "POST",
-          body: JSON.stringify({
-            name: authUser.name,
-            avatarColor: button.dataset.avatarColor
-          })
-        });
-
-        authUser = res.user;
-        localStorage.setItem("subscript_avatar_color", authUser.avatarColor);
-        document.querySelectorAll("[data-avatar-color]").forEach((item) => {
-          item.classList.toggle("selected", item === button);
-        });
-        updateProfileUI();
-      } catch (error) {
-        alert("Avatar rengi güncellenemedi: " + error.message);
-      }
-    });
-  });
-
-  function updateAvatarGeneratorPreview() {
-    const preview = $("avatarGeneratorPreview");
-    if (!preview) return;
-    const selectedStyle = document.querySelector("[data-avatar-style].selected")?.dataset.avatarStyle || "lorelei";
-    const seed = $("avatarSeedInput")?.value.trim() || authUser?.name || "subscript";
-    preview.replaceChildren();
-    const image = document.createElement("img");
-    image.className = "avatar-image";
-    image.src = buildDicebearUrl(selectedStyle, seed);
-    image.alt = "Avatar önizlemesi";
-    image.addEventListener("error", () => {
-      image.remove();
-      preview.textContent = getInitials(seed);
-    }, { once: true });
-    preview.append(image);
-  }
-
-  document.querySelectorAll("[data-avatar-style]").forEach((button) => {
-    button.addEventListener("click", () => {
-      document.querySelectorAll("[data-avatar-style]").forEach((item) => item.classList.remove("selected"));
-      button.classList.add("selected");
-      updateAvatarGeneratorPreview();
-    });
-  });
-  document.querySelectorAll("[data-avatar-tab]").forEach((tab) => {
-    tab.addEventListener("click", () => {
-      document.querySelectorAll("[data-avatar-tab]").forEach((item) => item.classList.toggle("active", item === tab));
-      document.querySelectorAll("[data-avatar-panel]").forEach((panel) => panel.classList.toggle("active", panel.dataset.avatarPanel === tab.dataset.avatarTab));
-    });
-  });
-  if ($("avatarSeedInput")) $("avatarSeedInput").addEventListener("input", updateAvatarGeneratorPreview);
-  if ($("randomAvatarSeed")) {
-    $("randomAvatarSeed").addEventListener("click", () => {
-      const seed = `subscript-${Math.random().toString(36).slice(2, 8)}`;
-      $("avatarSeedInput").value = seed;
-      updateAvatarGeneratorPreview();
-    });
-  }
-  if ($("saveAvatarButton")) {
-    $("saveAvatarButton").addEventListener("click", async () => {
-      if (!authUser) return;
-      const message = $("avatarSaveMessage");
-      const avatarSeed = $("avatarSeedInput").value.trim();
-      const avatarStyle = document.querySelector("[data-avatar-style].selected")?.dataset.avatarStyle || "lorelei";
-      if (!avatarSeed) {
-        message.textContent = "Avatar adı boş bırakılamaz.";
-        return;
-      }
-      try {
-        message.style.color = "var(--muted)";
-        message.textContent = "Kaydediliyor…";
-        const res = await apiRequest("/api/profile/update", {
-          method: "POST",
-          body: JSON.stringify({
-            name: authUser.name,
-            avatarColor: authUser.avatarColor || "violet",
-            avatarStyle,
-            avatarSeed
-          })
-        });
-        authUser = res.user;
-        updateProfileUI();
-        message.style.color = "#10b981";
-        message.textContent = "Avatarın kaydedildi.";
-      } catch (error) {
-        message.style.color = "#ef4444";
-        message.textContent = error.message;
-      }
-    });
-  }
+  setupFaceEditor();
 
   // Şifre değiştirme formu
   if ($("updatePasswordForm")) {
@@ -2054,7 +1932,7 @@ function setupNavigation() {
       localStorage.removeItem("subscript_name");
       localStorage.removeItem("subscript_level");
       localStorage.removeItem("subscript_avatar_color");
-      $("profileMenu").hidden = true;
+      closeProfileMenu();
       window.location.href = "/";
     }
   });

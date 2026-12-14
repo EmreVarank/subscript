@@ -1,0 +1,150 @@
+/* Account menu */
+.avatar svg, #facePreview svg, #faceChoices svg { display:block; width:100%; height:100%; border-radius:50%; }
+.avatar:has(svg) { padding:0; overflow:hidden; border-radius:50%; box-shadow:none; }
+#profileMenu { padding:9px; width:min(280px,calc(100vw - 30px)); background:var(--bg-surface); border-color:var(--line); box-shadow:0 12px 40px #18251924; }
+.menu-person,.edit-face-link { display:flex; align-items:center; gap:12px; padding:12px; border-radius:13px; background:var(--bg-card); }
+.menu-person { margin-bottom:6px; overflow-wrap:anywhere; }
+.menu-person small { display:block; margin-top:4px; color:var(--muted); }
+#menuAvatar,#settingsFace { width:48px; height:48px; flex:none; }
+.edit-face-link { width:100%; color:var(--ink); font-size:15px; font-weight:700; border:1px solid var(--line); }
+.edit-face-link span:last-child { margin-left:auto; }
+#profileMenu button { display:flex; gap:10px; align-items:center; justify-content:flex-start; width:100%; color:var(--ink); font-size:15px; padding:12px; border-radius:10px; font-weight:600; }
+#profileMenu button:hover { background:var(--bg-card); }
+#profileMenu #profileLogout { color:var(--red); border-top:1px solid var(--line); }
+#profileMenu button svg { width:19px; height:19px; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; }
+
+/* Profile */
+#profileView { --soft:color-mix(in srgb,var(--green) 11%,var(--bg-surface)); container-type:inline-size; }
+#profileView h2 { font-size:21px; letter-spacing:-.5px; }
+.person-banner {
+  display:flex; align-items:center; gap:24px; min-height:178px; padding:26px 32px;
+  background:#1d473e url("/profile-hills.svg") right bottom / auto 100% no-repeat;
+  border-radius:23px; color:white; position:relative; isolation:isolate;
+}
+.person-banner::before { content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; background:linear-gradient(90deg,#1d473e max(0%, calc(100% - 685px)), #1d473ee6 45%, transparent 80%); }
+.person-banner > div { min-width:0; max-width:64%; overflow-wrap:anywhere; }
+.person-banner h1 { margin:0; font-size:clamp(26px,3.5cqi,38px); line-height:1.1; font-weight:800; letter-spacing:-1px; }
+.person-banner p { font-size:15px; margin:5px 0 15px; color:#dbede4; }
+.person-meta { display:flex; flex-wrap:wrap; gap:7px; }
+.person-meta span { background:#122e29a8; color:#eefaf4; font-size:13px; padding:5px 10px; border-radius:10px; }
+.face-edit { position:relative; flex:none; border-radius:50%; padding:4px; border:0; background:white; box-shadow:0 5px 0 #102e2a88; }
+#profilePageAvatar { display:block; width:112px; height:112px; }
+.face-edit > svg { position:absolute; right:0; bottom:0; width:36px; height:36px; padding:8px; background:white; color:#184436; border-radius:50%; box-shadow:0 2px 6px #122e2930; }
+.face-edit:hover > svg { color:#cd4c2a; }
+.scoreboard { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:18px 0; }
+.scoreboard > div { display:grid; grid-template-columns:auto 1fr; column-gap:14px; align-items:center; border-radius:17px; background:var(--bg-surface); border:1px solid var(--line); border-bottom-width:3px; padding:17px; }
+.scoreboard svg { width:48px; grid-row:span 2; }
+.scoreboard strong { font-size:28px; letter-spacing:-.8px; line-height:1.1; }
+.scoreboard small { font-size:13px; color:var(--muted); font-weight:600; }
+#profileView .profile-view-grid { max-width:none; grid-template-columns:minmax(0,1.65fr) minmax(265px,1fr); gap:18px; }
+#profileView :is(.profile-main-column,.profile-side-column) { gap:18px; }
+#profileView .profile-section-card { padding:22px; box-shadow:0 3px 0 #472e1308; }
+#profileView .week-panel { order:-1; }
+.week-title { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.week-title h2 { margin:0; }
+#weeklyGoalCount,#badgeCount { border-radius:20px; background:var(--soft); padding:6px 12px; color:var(--green); font-size:14px; font-weight:800; }
+#weeklyGoalCopy { color:var(--muted); margin:8px 0 22px; font-size:15px; }
+#weekCalendar { display:grid; grid-template-columns:repeat(7,1fr); text-align:center; }
+#weekCalendar div { display:grid; justify-items:center; gap:9px; color:var(--muted); font-size:13px; font-weight:600; }
+#weekCalendar b { display:grid; place-items:center; width:clamp(30px,5cqi,44px); aspect-ratio:1; background:var(--bg-card); border-radius:50%; font-size:15px; }
+#weekCalendar .today { color:var(--green); font-weight:800; }
+#weekCalendar .today b { outline:2px solid var(--green); outline-offset:2px; }
+#weekCalendar .active b { background:#318366; color:white; font-size:20px; }
+#profileView .profile-achievement { padding-block:12px; gap:13px; }
+#profileView .achievement-badge { width:44px; height:44px; border-radius:15px; font-size:22px; background:var(--bg-card); }
+#profileView .is-earned .achievement-badge { background:#ffe5a0; }
+#profileView .profile-achievement strong { font-size:16px; }
+#profileView .profile-achievement small,#profileView .achievement-status { font-size:13px; }
+#profileView .achievement-status { white-space:nowrap; }
+#profileView .profile-action-button { font-size:14px; padding:12px 14px; border-radius:12px; }
+#profileView .profile-resume-card { background:linear-gradient(128deg,#163e36,#337860); }
+#profileView .profile-resume-card .profile-action-button { background:#ffda80; border:0; box-shadow:0 3px #d79d40; color:#342810; }
+#profileView .profile-resume-card p:not(.eyebrow),#profileView .profile-tip-card p:not(.eyebrow),#profileView .profile-preference { font-size:14px; line-height:1.5; }
+#profileView .profile-tip-card { background:var(--soft); }
+@container (max-width: 845px) {
+  .scoreboard { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; }
+  #profileView .profile-view-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+  #profileView :is(.profile-main-column,.profile-side-column) { gap:12px; }
+  .person-banner { padding:20px; gap:17px; }
+  .person-banner::before { background:linear-gradient(90deg,#153f37ed,#153f37cc 55%,#153f3740); }
+}
+@container (max-width: 530px) {
+  .person-banner { padding:18px 14px; min-height:154px; gap:12px; background-size:auto 100%; }
+  #profilePageAvatar { width:76px; height:76px; }
+  .face-edit > svg { width:30px; height:30px; padding:6px; }
+  .person-banner p { font-size:13px; margin-bottom:10px; }
+  .person-meta span { padding:4px 7px; font-size:12px; }
+  .scoreboard > div { column-gap:8px; padding:12px 9px; }
+  .scoreboard svg { width:34px; }
+  .scoreboard strong { font-size:23px; }
+  .scoreboard small { font-size:12px; }
+  #profileView .profile-section-card { padding:16px 14px; }
+  #profileView h2 { font-size:19px; }
+  #profileView .achievement-status { font-size:11px; }
+  #profileView .profile-achievement { gap:8px; }
+  #weekCalendar b { font-size:13px; width:min(30px,8cqi); }
+}
+
+/* Avatar editor */
+body:has(#faceEditor[open]) { overflow:hidden; }
+#faceEditor { margin:auto; width:min(750px,95vw); max-height:94dvh; border:1px solid var(--line); border-radius:24px; padding:0; color:var(--ink); background:var(--bg-surface); box-shadow:0 24px 80px #142f2b42; }
+#faceEditor::backdrop { background:#10252199; backdrop-filter:blur(5px); }
+#faceEditor :is(header,footer) { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; gap:10px; }
+#faceEditor header { border-bottom:1px solid var(--line); }
+#faceTitle { font-size:22px; letter-spacing:-.5px; margin:0; }
+#faceEditor button { display:grid; place-items:center; background:transparent; border:0; font-weight:700; font-size:14px; border-radius:12px; color:var(--ink); padding:9px 12px; min-height:42px; }
+#faceEditor button:hover { background:var(--bg-card); }
+#faceEditor button:disabled { opacity:.55; }
+#faceEditor #closeFace { font-size:25px; width:40px; padding:0; }
+.face-layout { display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap:22px; padding:22px; }
+.face-display { background:color-mix(in srgb,var(--green) 10%,var(--bg-surface)); border-radius:18px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:22px; }
+#facePreview { width:100%; max-width:205px; aspect-ratio:1; border:5px solid white; box-shadow:0 6px 0 #22453520; border-radius:50%; }
+#faceEditor #shuffleFace { border:1px solid var(--line); background:var(--bg-surface); }
+.face-options { min-width:0; }
+.face-tabs { display:flex; border-radius:14px; padding:4px; background:var(--bg-card); }
+#faceEditor .face-tabs button { flex:1; padding:6px; min-height:36px; }
+#faceEditor .face-tabs [aria-pressed=true] { background:var(--bg-surface); box-shadow:0 2px 4px #142e1f1f; color:var(--green); }
+#faceChoices { min-height:250px; }
+#faceChoices fieldset { margin:18px 0 0; padding:0; border:none; min-width:0; }
+#faceChoices legend { margin-bottom:8px; padding:0; font-size:15px; font-weight:700; }
+#faceChoices fieldset div { display:flex; gap:8px; }
+#faceEditor #faceChoices button { flex:1; min-width:0; max-width:57px; aspect-ratio:1; padding:3px; border:2px solid transparent; min-height:0; border-radius:50%; }
+#faceEditor #faceChoices .tones button { max-width:44px; }
+#faceChoices i { display:block; width:100%; height:100%; border-radius:50%; box-shadow:inset 0 -3px 0 #30100515; }
+#faceEditor #faceChoices button[aria-pressed=true] { border-color:var(--green); background:var(--bg-surface); }
+#faceEditor footer { border-top:1px solid var(--line); position:sticky; bottom:0; background:var(--bg-surface); }
+#faceEditor #saveAvatarButton { background:#326653; color:white; padding-inline:24px; box-shadow:0 3px 0 #204638; }
+#avatarSaveMessage { margin:0; font-size:14px; text-align:center; }
+#avatarSaveMessage:not(:empty) { padding-bottom:10px; }
+@media(max-width:680px) {
+  .face-layout { grid-template-columns:minmax(0,1fr); padding:14px; gap:12px; }
+  .face-display { flex-direction:row; padding:12px; }
+  #facePreview { width:min(32vw,132px); }
+  #faceEditor :is(header,footer) { padding:10px 16px; }
+  #faceChoices fieldset div { gap:3px; }
+  #faceChoices fieldset { margin-top:12px; }
+  #faceChoices { min-height:250px; }
+}
+
+#profileMenu #profileLogout { color:#bf4739; }
+body.dark-theme #profileMenu #profileLogout { color:#ff9e92; }
+#profileMenu button svg { flex:none; }
+#faceEditor button:focus-visible, #profileView button:focus-visible { outline:3px solid var(--green); outline-offset:2px; }
+#faceEditor button[aria-pressed=true]:focus-visible { outline-offset:1px; }
+@media (max-height: 620px) and (orientation: landscape) {
+  .face-layout { grid-template-columns:minmax(120px,1fr) minmax(0,2fr); }
+  .face-display { position:sticky; top:4px; align-self:start; flex-direction:column; }
+  #facePreview { width:min(100%, 25vh); }
+}
+
+#faceChoices legend small { margin-left:8px; color:var(--muted); font-size:13px; font-weight:500; }
+#faceChoices .tones [aria-pressed=true] i { display:grid; place-items:center; }
+#faceChoices .tones [aria-pressed=true] i::after { content:"✓"; color:white; font-weight:800; font-style:normal; text-shadow:0 1px 4px #111a; }
+#faceEditor { scroll-padding-block:14px 80px; }
+#faceEditor #shuffleFace:hover { color:var(--green); border-color:currentColor; }
+#faceEditor #saveAvatarButton:hover { background:#214e40; }
+#profileMenu { max-height:calc(100dvh - 92px); overflow-y:auto; }
+#headerProfileName { max-width:min(136px,23vw); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+@media (max-width: 360px) {
+  #headerProfileName { display:none; }
+}

@@ -393,10 +393,12 @@ test("REGRESYON: Profil CEFR seviyesi güncelleme", async () => {
   const avatarUpdate = await req("/api/profile/update", {
     method: "POST",
     headers: { Authorization: "Bearer " + token },
-    body: JSON.stringify({ name: "Seviye Testi", avatarColor: "ocean" })
+    body: JSON.stringify({ name: "Seviye Testi", avatarColor: "ocean", avatarSeed: "face1-1021310024" })
   });
   assert.equal(avatarUpdate.status, 200);
   assert.equal(avatarUpdate.data.user.avatarColor, "ocean");
+  const savedAvatar = await req("/api/me", { headers: { Authorization: "Bearer " + token } });
+  assert.equal(savedAvatar.data.user.avatarSeed, "face1-1021310024");
 
   const invalidAvatar = await req("/api/profile/update", {
     method: "POST",
@@ -471,6 +473,11 @@ test("SPRINT 1: Kullanıcı ilerlemesi (Progress) kaydetme ve İstatistik (Stats
   assert.equal(stats.data.currentStreak, 1);
   assert.equal(stats.data.totalPoints, 25); // 2*10 + 1*5 = 25 puan
   assert.equal(stats.data.todayCompleted, 2);
+  assert.equal(stats.data.week.length, 7);
+  assert.equal(new Date(stats.data.week[0].date).getUTCDay(), 1);
+  assert.equal(stats.data.week.filter(day => day.today).length, 1);
+  assert.equal(stats.data.week.find(day => day.today).active, true);
+  assert.equal(stats.data.week.filter(day => day.active).length, stats.data.weeklyActiveDays);
   assert.equal(stats.data.todayMinutes, 3);
   assert.equal(stats.data.dailyGoalMinutes, 10);
   assert.equal(stats.data.dailyGoalPercent, 30);
