@@ -595,6 +595,11 @@ function findUserByName(name) {
   `).get(name);
 }
 
+function trialClip(clips) {
+  return clips.find(c => c.id === "the-office" && c.groupCount > 2)
+    || clips.find(c => c.groupCount > 2);
+}
+
 function catalog() {
   return json(join(contentDir, "clips.json"));
 }
@@ -750,8 +755,10 @@ async function api(req, res, url) {
   // ── GET /api/clips ─────────────────────────────────────────────────────────
   if (req.method === "GET" && url.pathname === "/api/clips") {
     const user = currentUser(req);
+    const clips = catalog();
     return send(res, 200, {
-      clips: catalog(),
+      clips,
+      trialClipId: trialClip(clips)?.id ?? null,
       user: user ? publicUser(user) : null
     });
   }
@@ -759,11 +766,18 @@ async function api(req, res, url) {
   // ── GET /api/clips/:id ─────────────────────────────────────────────────────
   if (req.method === "GET" && url.pathname.startsWith("/api/clips/")) {
     const id   = decodeURIComponent(url.pathname.slice("/api/clips/".length));
-    const item = catalog().find((clip) => clip.id === id);
+    const clips = catalog();
+    const item = clips.find((clip) => clip.id === id);
     if (!item) return send(res, 404, { error: "Klip bulunamadı." });
     const file = resolve(contentDir, item.dataFile);
     if (relative(contentDir, file).startsWith("..")) return send(res, 400, { error: "Geçersiz klip yolu." });
-    return send(res, 200, json(file));
+    const user = currentUser(req);
+    if (!user && trialClip(clips)?.id !== id) return send(res, 401, { error: "Giriş yapmalısın." });
+    const data = json(file);
+    if (!user) {
+      return send(res, 200, { title: data.title, youtubeId: data.youtubeId, groups: data.groups.slice(0, 2) });
+    }
+    return send(res, 200, data);
   }
 
   // ── GET /api/me ────────────────────────────────────────────────────────────
@@ -2191,9 +2205,12 @@ function staticFile(req, res, url) {
   }
 
   // 2. Korumalı Sayfa Rotaları (/ogren, /ayarlar, /settings, /profil, /admin, /index.html vb.)
-  // Misafir modundaki (çıkış yapmış veya giriş yapmamış) kullanıcılar SADECE "/" rotasında kalabilir!
   const user = currentUser(req);
-  if (!user) {
+  if (user && pathname === "/dene") {
+    res.writeHead(302, { Location: "/ogren" });
+    return res.end();
+  }
+  if (!user && pathname !== "/dene") {
     res.writeHead(302, { Location: "/" });
     return res.end();
   }

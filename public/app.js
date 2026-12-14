@@ -172,7 +172,7 @@ function updateLessonProgress() {
 
 function render() {
   const group = groups[current];
-  if (currentDataFile) {
+  if (currentDataFile && !isTrial) {
     localStorage.setItem(`subscript_last_group_${currentDataFile}`, String(current));
   }
   const isCompleted = completedGroups.has(current);
@@ -652,6 +652,18 @@ function checkAnswer() {
     const completedClipId = currentDataFile;
     const completedRevision = progressRevision;
     const completedLoad = clipLoadSequence;
+    if (isTrial) {
+      trialParts[completedIndex] = {
+        firstTry: isCurrentPartFirstTry,
+        attempts: (activeHintState?.used ?? 0) + 1
+      };
+      sessionStorage.setItem(trialKey, JSON.stringify({ clipId: completedClipId, parts: trialParts }));
+      if (trialParts.length === 2) {
+        feedback.textContent = "İki parçayı tamamladın! Sırada 3. parça var.";
+        setTimeout(() => location.replace("/?login&trial"), 900);
+        return;
+      }
+    }
     // İlerlemeyi sunucuya kaydet
     if (authToken) {
       apiRequest('/api/progress', {
@@ -960,6 +972,15 @@ let loginMode = "login";
 const authBackdrop = $("authBackdrop");
 const loginBackdrop = $("loginBackdrop");
 
+function setupTheme() {
+  applyTheme(localStorage.getItem("subscript_theme") || "light");
+  $("themeToggle")?.addEventListener("change", (event) => {
+    const theme = event.currentTarget.checked ? "dark" : "light";
+    localStorage.setItem("subscript_theme", theme);
+    applyTheme(theme);
+  });
+}
+
 function applyTheme(theme) {
   const isDark = theme === "dark";
   document.body.classList.toggle("dark-theme", isDark);
@@ -1043,10 +1064,53 @@ async function saveLevel(level) {
   }
 }
 
+const isTrial = location.pathname === "/dene";
+const trialKey = "subscript_trial";
+let trialParts = [];
+
+function readTrial(clipId) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(trialKey));
+    if (saved?.clipId === clipId && Array.isArray(saved.parts) && saved.parts.length <= 2 &&
+        saved.parts.every(part => typeof part?.firstTry === "boolean" && Number.isInteger(part.attempts) && part.attempts > 0 && part.attempts <= 4)) {
+      return saved.parts;
+    }
+  } catch { /* Ignore invalid session data. */ }
+  return [];
+}
+
+async function startTrial() {
+  const clipId = await loadCatalog();
+  if (!clipId) return location.replace("/?register");
+  if (globalCatalog.find(c => c.id === clipId)) trialParts = readTrial(clipId);
+  if (trialParts.length === 2) return location.replace("/?login&trial");
+  document.body.classList.add("trial");
+  setupTheme();
+  await loadClip(clipId);
+}
+
+async function transferTrial(clipId, progressData) {
+  for (const [groupIndex, part] of trialParts.entries()) {
+    if (progressData.progress.some(row => row.group_index === groupIndex && row.completed)) continue;
+    await apiRequest("/api/progress", {
+      method: "POST",
+      body: JSON.stringify({
+        clipId, groupIndex, completed: true, progressRevision: progressData.progressRevision,
+        firstTry: part.firstTry, attempts: part.attempts
+      })
+    });
+    progressData.progress.push({ group_index: groupIndex, completed: true });
+  }
+  sessionStorage.removeItem(trialKey);
+  sessionStorage.removeItem("subscript_is_new_user");
+  trialParts = [];
+}
+
 async function loadCatalog() {
   const level = authUser?.level || localStorage.getItem("subscript_level");
   const result = await apiRequest(level ? `${CLIPS_CATALOG}?level=${encodeURIComponent(level)}` : CLIPS_CATALOG);
   globalCatalog = result.clips;
+  return result.trialClipId;
 }
 
 async function ensureAuthenticated() {
@@ -1605,8 +1669,16 @@ async function loadAdminView() {
 async function ensureLearnView() {
   if (learnViewLoaded || learnViewLoading) return learnViewLoading;
   learnViewLoading = (async () => {
-    await loadCatalog();
+    const trialClipId = await loadCatalog();
     const params = new URLSearchParams(window.location.search);
+    if (trialClipId && !params.has("data")) {
+      trialParts = readTrial(trialClipId);
+      if (trialParts.length) {
+        await loadClip(trialClipId);
+        learnViewLoaded = true;
+        return;
+      }
+    }
     const isNewUser = sessionStorage.getItem("subscript_is_new_user") === "1" ||
       (authToken && authUser && !authUser.level && localStorage.getItem("subscript_onboarding_completed") !== "1");
 
@@ -1690,12 +1762,7 @@ function setupNavigation() {
     }
   });
   updateProfileUI();
-  applyTheme(localStorage.getItem("subscript_theme") || "light");
-  $("themeToggle")?.addEventListener("change", (event) => {
-    const theme = event.currentTarget.checked ? "dark" : "light";
-    localStorage.setItem("subscript_theme", theme);
-    applyTheme(theme);
-  });
+  setupTheme();
   $("headerProfileButton").addEventListener("click", () => {
     if (!authToken || !authUser) {
       openLoginModal();
@@ -2202,8 +2269,19 @@ async function loadClipData(dataFile, loadSequence) {
     : { progress: [], progressRevision: 0 };
   if (loadSequence !== clipLoadSequence) return;
 
+  const resuming = !isTrial && trialParts.length > 0;
+  if (isTrial) {
+    progressData.progress = trialParts.map((_, group_index) => ({ group_index, completed: true }));
+  } else if (resuming) {
+    try {
+      await transferTrial(dataFile, progressData);
+    } catch {
+      trialParts = [];
+      showAppNotice("Deneme ilerlemen kaydedilemedi. Yeniden denemek için sayfayı yenile.", "error");
+    }
+  }
   currentDataFile = dataFile;
-  localStorage.setItem("subscript_last_clip", dataFile);
+  if (!isTrial) localStorage.setItem("subscript_last_clip", dataFile);
   progressRevision = progressData.progressRevision ?? 0;
   groups = data.groups;
   completedGroups = new Set(
@@ -2218,7 +2296,7 @@ async function loadClipData(dataFile, loadSequence) {
     Math.max(0, ...completedGroups, firstIncomplete === -1 ? groups.length - 1 : firstIncomplete)
   );
   const savedGroup = Number(localStorage.getItem(`subscript_last_group_${dataFile}`));
-  const hasSavedGroup = Number.isInteger(savedGroup) &&
+  const hasSavedGroup = !isTrial && !resuming && Number.isInteger(savedGroup) &&
     savedGroup >= 0 &&
     savedGroup <= furthestGroup;
   current = hasSavedGroup
@@ -2251,6 +2329,7 @@ async function loadClipData(dataFile, loadSequence) {
 }
 
 async function init() {
+  if (isTrial) return startTrial();
   const authenticated = await ensureAuthenticated();
   if (!authenticated) {
     window.location.replace("/");

@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/style.css?v=13" />
+    <link rel="stylesheet" href="/style.css?v=14" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
@@ -284,6 +284,7 @@
       </aside>
       <div class="app-content">
       <header class="app-header">
+        <a class="trial-brand" href="/"><img src="/subscript-logo.png" width="34" height="34" alt="Ana sayfa">Deneme</a>
         <div class="header-context">
           <nav class="app-breadcrumbs" aria-label="Breadcrumb">
             <ol>
@@ -310,6 +311,7 @@
             <input type="checkbox" id="themeToggle" aria-label="Koyu temaya geç" />
             <span aria-hidden="true"></span>
           </label>
+          <a class="trial-login" href="/?login">Giriş yap</a>
           <button class="header-profile-button" type="button" id="headerProfileButton" aria-controls="profileMenu" aria-expanded="false" aria-label="Profil menüsünü aç">
             <span class="avatar avatar-small" id="headerAvatar">S</span>
             <span class="header-profile-name" id="headerProfileName">Misafir</span>
@@ -733,7 +735,7 @@
       <footer><button id="resetFace">Geri al</button><button id="saveAvatarButton">Avatarı kaydet</button></footer>
     </dialog>
     <script src="/profile.js?v=3"></script>
-    <script src="/app.js?v=13"></script>
+    <script src="/app.js?v=14"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>

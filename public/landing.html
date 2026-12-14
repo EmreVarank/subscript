@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/landing.css?v=12" />
+  <link rel="stylesheet" href="/landing.css?v=13" />
   <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
@@ -22,7 +22,7 @@
       <a href="#levels">Seviyeler</a>
       <a href="#fiyatlandirma">Fiyatlandırma</a>
     </nav>
-    <button id="landingLoginBtn">Giriş yap</button>
+    <button id="landingLoginBtn">Başla</button>
     <button id="menuToggle" aria-label="Menü" aria-controls="siteMenu" aria-expanded="false">
       <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
     </button>
@@ -34,9 +34,10 @@
         <h1>Sevdiğin sahnelerle <em>İngilizce öğren.</em></h1>
         <p>Kısa klipleri dinle, eksik kelimeleri harf harf tamamla. Zorlandığın sahnelere dönüp tekrar dene.</p>
         <div class="actions">
-          <button class="primary" id="heroStartBtn" data-auth-trigger="register">Ücretsiz başla <span>→</span></button>
-          <a href="#how-it-works">Nasıl çalışır? ↓</a>
+          <button class="primary" id="heroStartBtn" data-trial>Ücretsiz başla <span>→</span></button>
+          <button data-auth-trigger="login">Giriş yap</button>
         </div>
+        <small class="trial-info">İlk iki parçayı hesap açmadan dene.</small>
       </div>
       <form id="sample" aria-label="Örnek dinleme alıştırması">
         <div class="scene">
@@ -79,7 +80,7 @@
       <section id="fiyatlandirma">
         <h2>Ücretsiz plan <em>0 ₺</em></h2>
         <ul><li>Tüm kliplere erişim</li><li>Üç aşamalı ipucu ve kelime tekrarı</li><li>Çalışma süresi, ilerleme ve seri takibi</li></ul>
-        <button class="primary" data-auth-trigger="register">Ücretsiz başla →</button>
+        <button class="primary" data-trial>Ücretsiz başla →</button>
       </section>
     </div>
     <section class="faq" aria-labelledby="faqTitle">
@@ -206,7 +207,7 @@
     </dialog>
 
     <div class="landing-toast-region" id="landingToastRegion" aria-live="polite" aria-atomic="true" hidden></div>
-    <script src="/landing.js?v=7"></script>
+    <script src="/landing.js?v=8"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>

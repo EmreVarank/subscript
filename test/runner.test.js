@@ -154,12 +154,19 @@ test("REGRESYON: Klip kataloğu ve klip veri dosyaları eksiksiz dönmeli", asyn
   assert.ok(Array.isArray(res.data.clips));
   assert.ok(res.data.clips.length >= 5);
 
-  const firstClip = res.data.clips[0];
+  const firstClip = res.data.clips.find(c => c.id === res.data.trialClipId);
+  assert.ok(firstClip);
   const clipDetail = await req(`/api/clips/${firstClip.id}`);
   assert.equal(clipDetail.status, 200);
   assert.equal(clipDetail.data.title, firstClip.title);
   assert.ok(Array.isArray(clipDetail.data.groups));
-  assert.ok(clipDetail.data.groups.length > 0);
+  assert.equal(clipDetail.data.groups.length, 2);
+  const other = res.data.clips.find(c => c.id !== firstClip.id);
+  assert.equal((await req(`/api/clips/${other.id}`)).status, 401);
+  assert.equal((await fetch(BASE_URL + "/dene", { redirect: "manual" })).status, 200);
+  for (const path of ["/ogren", "/profil", "/settings/account", "/admin"]) {
+    assert.equal((await fetch(BASE_URL + path, { redirect: "manual" })).status, 302);
+  }
 
   // Varolmayan klip 404
   const notFound = await req("/api/clips/olmayan-klip-999");
@@ -865,7 +872,7 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
   assert.equal(delRes.data.success, true);
 
   // Cümle düzenleme PUT testi
-  const clipDetail = await req("/api/clips/sons-of-anarchy");
+  const clipDetail = await req("/api/clips/sons-of-anarchy", { headers: { Authorization: `Bearer ${adminToken}` } });
   assert.equal(clipDetail.status, 200);
   const origText = clipDetail.data.groups[0].sentences[0].text;
 

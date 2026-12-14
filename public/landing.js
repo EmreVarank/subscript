@@ -240,14 +240,20 @@ async function startCheckout(plan) {
 billingInputs.forEach((input) => input.addEventListener("change", () => updateBillingPeriod(input.value)));
 if (proCheckoutBtn) proCheckoutBtn.addEventListener("click", () => startCheckout(proCheckoutBtn.dataset.plan || "pro_monthly"));
 
+document.querySelectorAll("[data-trial]").forEach(btn => {
+  btn.onclick = () => location.assign(landingAuthenticated ? "/ogren" : "/dene");
+});
+
 function updateLandingAuthButton() {
   const button = document.getElementById("landingLoginBtn");
   if (landingAuthenticated) {
     button.innerHTML = 'Öğrenmeye git <span>↗</span>';
     button.onclick = () => { window.location.href = "/ogren"; };
-    document.querySelectorAll("[data-auth-trigger]").forEach(btn => btn.textContent = "Öğrenmeye devam et →");
+    document.querySelectorAll("[data-trial], .landing-footer [data-auth-trigger]").forEach(btn => btn.textContent = "Öğrenmeye devam et →");
+    document.querySelector(".trial-info").hidden = true;
+    document.querySelector(".actions [data-auth-trigger]").hidden = true;
   } else {
-    button.onclick = () => openAuthModal("login");
+    button.onclick = () => location.assign("/dene");
   }
 }
 
@@ -334,6 +340,10 @@ function setAuthMode(mode) {
     authModalSubtitle.textContent = isRegister
       ? "İlerlemeni kaydet ve çalışma serini başlat."
       : "Giriş yap ve kaldığın sahneden devam et.";
+  }
+  if (afterAuth === "/ogren?trial") {
+    authModalTitle.textContent = "İki parçayı tamamladın!";
+    authModalSubtitle.textContent = "3. parçaya geçmek ve ilerlemeni kaydetmek için giriş yap veya ücretsiz hesap oluştur.";
   }
   if (authSubmitText) {
     authSubmitText.textContent = isRegister ? "Hesap oluştur" : "Giriş yap";
@@ -589,6 +599,6 @@ setupLandingGoogleButton();
 
 const params = new URLSearchParams(window.location.search);
 if (params.has("register") || params.has("login")) {
-  openAuthModal(params.has("register") ? "register" : "login");
+  openAuthModal(params.has("register") ? "register" : "login", params.has("trial") ? "/ogren?trial" : "/ogren");
   history.replaceState(null, "", "/");
 }

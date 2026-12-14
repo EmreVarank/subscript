@@ -226,3 +226,5 @@ dialog::backdrop { background:#0a231dc4; backdrop-filter:blur(6px) }
   .landing-clip,button { transition:transform .16s,filter .16s }
   .landing-clip:hover { transform:translateY(-3px) }
 }
+
+.trial-info { display:block; margin-top:16px; color:#d4eee4; font-size:14px }
