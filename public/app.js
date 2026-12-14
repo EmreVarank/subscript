@@ -1496,7 +1496,10 @@ function showSection(section, updateUrl = true) {
   }
 
   document.querySelectorAll(".side-nav-item").forEach((navItem) => {
-    navItem.classList.toggle("active", navItem.dataset.section === section);
+    const active = navItem.dataset.section === section;
+    navItem.classList.toggle("active", active);
+    if (active) navItem.setAttribute("aria-current", "page");
+    else navItem.removeAttribute("aria-current");
   });
   $("profileView").hidden = !isProfile;
   $("settingsView").hidden = !isSettings;
