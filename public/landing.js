@@ -8,12 +8,9 @@ const defaultClips = [
 ];
 
 let clips = [...defaultClips];
-const backdrop = document.getElementById("landingBackdrop");
-const previewImage = document.getElementById("heroPreviewImage");
-const previewMeta = document.getElementById("heroPreviewMeta");
 const clipGrid = document.getElementById("landingClipGrid");
 const count = document.getElementById("heroClipCount");
-let current = 0;
+
 const escapeHtml = (value) => String(value ?? "")
   .replace(/&/g, "&amp;")
   .replace(/</g, "&lt;")
@@ -24,28 +21,86 @@ const escapeHtml = (value) => String(value ?? "")
 function renderLibrary(libraryClips) {
   if (!clipGrid) return;
   clipGrid.innerHTML = libraryClips.map((clip, index) => `
-    <a class="landing-clip" href="/ogren?data=${encodeURIComponent(clip.id || clip.title)}">
+    <a class="landing-clip" href="/ogren?data=${encodeURIComponent(clip.id || clip.title.toLowerCase().replaceAll(" ", "-"))}">
       <span class="landing-clip-index">${String(index + 1).padStart(2, "0")}</span>
-      <img src="https://img.youtube.com/vi/${escapeHtml(clip.youtubeId)}/mqdefault.jpg" alt="${escapeHtml(clip.title)}" loading="lazy" />
+      <img src="https://img.youtube.com/vi/${escapeHtml(clip.youtubeId)}/mqdefault.jpg" alt="" loading="lazy" />
       <div><strong>${escapeHtml(clip.title)}</strong><small>${escapeHtml(clip.level || "B1")} · Dinleme pratiği</small></div>
     </a>
   `).join("");
 }
 
-function showClip() {
-  if (!backdrop || !clips.length) return;
-  const clip = clips[current % clips.length];
-  backdrop.style.backgroundImage = `url("https://img.youtube.com/vi/${clip.youtubeId}/maxresdefault.jpg")`;
-  if (previewImage) {
-    previewImage.src = `https://img.youtube.com/vi/${clip.youtubeId}/maxresdefault.jpg`;
-    previewImage.alt = `${clip.title} örnek klibi`;
-  }
-  if (previewMeta) previewMeta.textContent = `${clip.level || "B1"} · ${String(clip.title || "ÖRNEK KLİP").toUpperCase()}`;
-  current += 1;
+clipGrid.addEventListener("error", event => {
+  if (event.target.matches("img")) event.target.hidden = true;
+}, true);
+
+const menu = document.getElementById("menuToggle");
+function toggleMenu(open) {
+  menu.setAttribute("aria-expanded", String(open));
+  document.getElementById("siteMenu").classList.toggle("expanded", open);
 }
+menu.onclick = () => toggleMenu(menu.getAttribute("aria-expanded") !== "true");
+document.addEventListener("click", event => {
+  if (!menu.contains(event.target)) toggleMenu(false);
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
+    toggleMenu(false);
+    menu.focus();
+  }
+});
+
+// A single accessible field supports typing, paste and mobile keyboards.
+const sample = document.getElementById("sample");
+const answer = document.getElementById("answer");
+const letters = sample.querySelectorAll(".letters span");
+const result = document.getElementById("result");
+const listen = document.getElementById("listen");
+const word = "train";
+let revealed = 0;
+function drawAnswer() {
+  const cleaned = answer.value.toLowerCase().replace(/[^a-z]/g, "");
+  if (answer.value !== cleaned) answer.value = cleaned;
+  letters.forEach((letter, i) => {
+    letter.textContent = answer.value[i] || "";
+    letter.classList.toggle("next", i === answer.value.length);
+  });
+  sample.classList.remove("correct");
+  result.textContent = "";
+}
+answer.oninput = drawAnswer;
+drawAnswer();
+document.getElementById("hint").onclick = () => {
+  revealed = Math.min(revealed + 1, word.length);
+  answer.value = word.slice(0, revealed) + answer.value.slice(revealed);
+  drawAnswer();
+  answer.focus();
+};
+sample.onsubmit = event => {
+  event.preventDefault();
+  const correct = answer.value === word;
+  sample.classList.toggle("correct", correct);
+  result.textContent = correct ? "Doğru! “The train is coming.” — Tren geliyor." :
+    answer.value.length < word.length ? "Beş harfi de tamamla." : "Tekrar dinle veya ipucu al.";
+  if (!correct) {
+    answer.focus();
+    answer.select();
+  }
+};
+listen.onclick = () => {
+  const fallback = () => { result.textContent = "Ses kullanılamıyor. Türkçe ipucu — Tren geliyor."; };
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return fallback();
+  const speech = new SpeechSynthesisUtterance("The train is coming.");
+  speech.lang = "en-US";
+  speech.rate = 0.85;
+  listen.disabled = true;
+  const reset = () => { listen.disabled = false; };
+  const timeout = setTimeout(() => { reset(); fallback(); }, 6000);
+  speech.onend = () => { clearTimeout(timeout); reset(); };
+  speech.onerror = () => { clearTimeout(timeout); reset(); fallback(); };
+  speechSynthesis.speak(speech);
+};
 
 if (count) count.textContent = clips.length;
-showClip();
 renderLibrary(clips);
 
 fetch("/api/clips")
@@ -54,8 +109,6 @@ fetch("/api/clips")
     if (data?.clips?.length) {
       clips = data.clips;
       if (count) count.textContent = clips.length;
-      current = 0;
-      showClip();
       renderLibrary(clips);
     }
   })
@@ -80,7 +133,6 @@ const authModalSubtitle = document.getElementById("authModalSubtitle");
 const authPromptText = document.getElementById("authPromptText");
 const authSwitchModeBtn = document.getElementById("authSwitchModeBtn");
 const closeAuthModalBtn = document.getElementById("closeAuthModal");
-const landingLoginBtn = document.getElementById("landingLoginBtn");
 const landingGoogleBtn = document.getElementById("landingGoogleBtn");
 
 let authMode = "login"; // "login" | "register"
@@ -189,15 +241,13 @@ billingInputs.forEach((input) => input.addEventListener("change", () => updateBi
 if (proCheckoutBtn) proCheckoutBtn.addEventListener("click", () => startCheckout(proCheckoutBtn.dataset.plan || "pro_monthly"));
 
 function updateLandingAuthButton() {
-  const currentButton = document.getElementById("landingLoginBtn");
-  if (!currentButton) return;
-  currentButton.replaceWith(currentButton.cloneNode(true));
   const button = document.getElementById("landingLoginBtn");
   if (landingAuthenticated) {
     button.innerHTML = 'Öğrenmeye git <span>↗</span>';
-    button.addEventListener("click", () => { window.location.href = "/ogren"; });
+    button.onclick = () => { window.location.href = "/ogren"; };
+    document.querySelectorAll("[data-auth-trigger]").forEach(btn => btn.textContent = "Öğrenmeye devam et →");
   } else {
-    button.addEventListener("click", () => openAuthModal("login"));
+    button.onclick = () => openAuthModal("login");
   }
 }
 
@@ -210,17 +260,19 @@ fetch("/api/me", { credentials: "same-origin" })
   })
   .catch(() => updateLandingAuthButton());
 
-// Misafir modundayken korumalı rotalara geçiş yapılmasını engelle (Modal aç)
-document.addEventListener("click", (e) => {
-  const link = e.target.closest('a[href^="/ogren"], a[href^="/profil"], a[href^="/settings"], a[href^="/ayarlar"], a[href^="/admin"]');
-  if (link) {
-    // Korumalı rota yetkilendirmesi sunucudaki HttpOnly cookie ile yapılır.
-  }
+let afterAuth = "/ogren";
+document.addEventListener("click", event => {
+  const link = event.target.closest('a[href^="/ogren"], a[href="/settings/account"]');
+  if (!link || landingAuthenticated || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  openAuthModal("login", link.pathname + link.search);
 });
 
 function setAuthFieldError(id, msg) {
   const el = document.getElementById(id);
-  if (el) el.textContent = msg || "";
+  if (!el) return;
+  el.textContent = msg || "";
+  el.closest(".landing-form-group").querySelector("input").setAttribute("aria-invalid", String(Boolean(msg)));
 }
 
 function setAuthSubmitError(msg) {
@@ -241,6 +293,7 @@ function setAuthBusy(busy) {
     ? (authMode === "register" ? "Hesap açılıyor…" : "Giriş yapılıyor…")
     : (authMode === "register" ? "Hesap oluştur" : "Giriş yap");
   
+  tabLogin.disabled = tabRegister.disabled = authSwitchModeBtn.disabled = busy;
   if (authForm) {
     authForm.querySelectorAll("input, button").forEach((el) => {
       if (el !== togglePasswordBtn) el.disabled = busy;
@@ -249,6 +302,7 @@ function setAuthBusy(busy) {
 }
 
 function setAuthMode(mode) {
+  if (mode !== authMode) inputPassword.value = "";
   authMode = mode;
   if (verificationForm) verificationForm.hidden = true;
   if (authForm) authForm.hidden = false;
@@ -258,6 +312,13 @@ function setAuthMode(mode) {
   document.getElementById("landingAuthFooter").hidden = false;
   const isRegister = mode === "register";
 
+  inputPassword.autocomplete = isRegister ? "new-password" : "current-password";
+  inputPassword.placeholder = isRegister ? "En az 8 karakter" : "";
+  inputPassword.type = "password";
+  togglePasswordBtn.setAttribute("aria-label", "Şifreyi göster");
+  togglePasswordBtn.setAttribute("aria-pressed", "false");
+  tabLogin.setAttribute("aria-pressed", String(!isRegister));
+  tabRegister.setAttribute("aria-pressed", String(isRegister));
   if (tabLogin) tabLogin.classList.toggle("active", !isRegister);
   if (tabRegister) tabRegister.classList.toggle("active", isRegister);
   if (groupName) groupName.hidden = false;
@@ -267,12 +328,12 @@ function setAuthMode(mode) {
   if (forgotPasswordLink) forgotPasswordLink.hidden = isRegister;
 
   if (authModalTitle) {
-    authModalTitle.textContent = isRegister ? "Kendi hesabını oluştur." : "Kaldığın yerden devam et.";
+    authModalTitle.textContent = isRegister ? "Hesabını oluştur" : "Tekrar hoş geldin!";
   }
   if (authModalSubtitle) {
     authModalSubtitle.textContent = isRegister
-      ? "İlerlemeni kaydetmek için ücretsiz hesabını oluştur."
-      : "İlerlemeni ve favori kliplerini kaydetmek için giriş yap.";
+      ? "İlerlemeni kaydet ve çalışma serini başlat."
+      : "Giriş yap ve kaldığın sahneden devam et.";
   }
   if (authSubmitText) {
     authSubmitText.textContent = isRegister ? "Hesap oluştur" : "Giriş yap";
@@ -290,33 +351,22 @@ function setAuthMode(mode) {
   setAuthSubmitError("");
 }
 
-function openAuthModal(mode = "login") {
+function openAuthModal(mode = "login", destination = "/ogren") {
+  if (landingAuthenticated) {
+    window.location.href = destination;
+    return;
+  }
+  afterAuth = destination;
   if (!authBackdrop) return;
   if (authForm) authForm.reset();
   setAuthMode(mode);
-  authBackdrop.querySelector(".landing-auth-content").scrollTop = 0;
-  if (inputPassword) inputPassword.type = "password";
-  if (togglePasswordBtn) {
-    togglePasswordBtn.setAttribute("aria-label", "Şifreyi göster");
-    togglePasswordBtn.setAttribute("aria-pressed", "false");
-  }
-
-  authBackdrop.classList.add("open");
-  authBackdrop.setAttribute("aria-hidden", "false");
-  document.body.style.overflow = "hidden";
-
-  window.setTimeout(() => {
-    if (authBackdrop.classList.contains("open") && !authForm.hidden) {
-      inputName?.focus({ preventScroll: true });
-    }
-  }, 100);
+  authBackdrop.showModal();
+  authBackdrop.scrollTop = 0;
+  inputName.focus({ preventScroll: true });
 }
 
 function closeAuthModal() {
-  if (!authBackdrop) return;
-  authBackdrop.classList.remove("open");
-  authBackdrop.setAttribute("aria-hidden", "true");
-  document.body.style.overflow = "";
+  authBackdrop.close();
 }
 
 // Sekmeler & Geçişler
@@ -353,7 +403,7 @@ if (verificationForm) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Doğrulama başarısız.");
       if (data.user?.name) localStorage.setItem("subscript_name", data.user.name);
-      window.location.href = "/ogren";
+      window.location.href = afterAuth;
     } catch (error) {
       verificationError.textContent = error.message || "Doğrulama başarısız.";
       verificationError.classList.add("visible");
@@ -394,12 +444,6 @@ if (authBackdrop) {
     if (e.target === authBackdrop) closeAuthModal();
   });
 }
-window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && authBackdrop?.classList.contains("open")) {
-    closeAuthModal();
-  }
-});
-
 // Sayfadaki "Ücretsiz başla" butonları modalı register modunda açsın
 document.querySelectorAll('[data-auth-trigger="register"]').forEach((btn) => {
   btn.addEventListener("click", () => openAuthModal("register"));
@@ -423,6 +467,7 @@ if (authForm) {
     setAuthSubmitError("");
 
     if (!name || !password || password.length < 8 || (authMode === "register" && (!email || !email.includes("@")))) {
+      authForm.querySelector('[aria-invalid="true"]')?.focus();
       return;
     }
 
@@ -468,7 +513,7 @@ if (authForm) {
       }
 
       // Yönlendir
-      window.location.href = "/ogren";
+      window.location.href = afterAuth;
     } catch (err) {
       setAuthSubmitError(err.message || "Giriş yapılamadı.");
     } finally {
@@ -508,7 +553,7 @@ async function setupLandingGoogleButton() {
           if (!gRes.ok) throw new Error(gData.error || "Google girişi başarısız.");
           if (gData.user?.name) localStorage.setItem("subscript_name", gData.user.name);
           localStorage.setItem("subscript_onboarding_seen", "1");
-          window.location.href = "/ogren";
+          window.location.href = afterAuth;
         } catch (err) {
           setAuthSubmitError(err.message || "Google girişi başarısız.");
         } finally {
@@ -542,7 +587,8 @@ async function setupLandingGoogleButton() {
 }
 setupLandingGoogleButton();
 
-if (new URLSearchParams(window.location.search).has("register")) {
-  openAuthModal("register");
+const params = new URLSearchParams(window.location.search);
+if (params.has("register") || params.has("login")) {
+  openAuthModal(params.has("register") ? "register" : "login");
   history.replaceState(null, "", "/");
 }
