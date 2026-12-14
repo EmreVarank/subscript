@@ -2649,6 +2649,40 @@ async function renderCinematicCatalog(userLevel) {
 }
 
 // ─── YouTube IFrame API ───────────────────────────────────────────────────────
+function observePlayerSize() {
+  const stage = $("videoStage");
+  const frame = player.getIframe();
+  const viewport = window.visualViewport;
+  let deviceWidth = 0;
+
+  // An oversized emulated frame expands Chrome's layout viewport. Keep
+  // the fixed controls aligned with the visible part while scrolling.
+  function syncViewport() {
+    if (!stage.classList.contains("scaled-embed") || !viewport) return;
+    document.body.style.setProperty("--visible-bottom", (viewport.offsetTop + viewport.height) + "px");
+    document.body.style.setProperty("--visible-width", viewport.width + "px");
+  }
+
+  function syncSize() {
+    // Native high-DPI screens already supply the expected physical width.
+    // In Chromium emulation a cross-origin frame may render at a fraction of it.
+    const expected = stage.getBoundingClientRect().width * window.devicePixelRatio;
+    const scale = deviceWidth && expected > deviceWidth + 1 ? expected / deviceWidth : 1;
+    stage.classList.toggle("scaled-embed", scale > 1);
+    frame.style.width = frame.style.height = scale > 1 ? (scale * 100) + "%" : "";
+    syncViewport();
+  }
+
+  const observer = new ResizeObserver(([entry]) => {
+    deviceWidth = entry.devicePixelContentBoxSize?.[0]?.inlineSize;
+    syncSize();
+  });
+  observer.observe(stage);
+  window.addEventListener("resize", syncSize);
+  viewport?.addEventListener("resize", syncViewport);
+  viewport?.addEventListener("scroll", syncViewport);
+}
+
 function initYouTube(videoId) {
   const createPlayer = () => {
     player = new YT.Player("youtubePlayer", {
@@ -2669,12 +2703,7 @@ function initYouTube(videoId) {
       events: {
         onReady: () => {
           playerReady = true;
-          // Sync the embedded player after rotation or a return from another tab.
-          const observer = new ResizeObserver(([entry]) => {
-            const { width, height } = entry.contentRect;
-            if (width && height) player.setSize(Math.round(width), Math.round(height));
-          });
-          observer.observe($("videoStage"));
+          observePlayerSize();
           disableSubtitles();
           if (sectionForPath(window.location.pathname) === "learn") {
             play();

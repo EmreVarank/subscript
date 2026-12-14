@@ -940,6 +940,13 @@ body.dark-theme .profile-card {
   height: 100%;
   border: 0;
 }
+/* Overflow clipping causes Chromium to stop painting emulated cross-origin
+   frames early. Clip the finished image instead, only for mismatched scales. */
+.video-card:has(.scaled-embed), .video-stage.scaled-embed { overflow: visible; }
+.video-stage.scaled-embed { clip-path: inset(0 round 15px 15px 0 0); }
+body:has(dialog[open]) .scaled-embed iframe { visibility: hidden; }
+body:has(dialog[open]) .video-card:has(.scaled-embed) { overflow: hidden; }
+.scaled-embed + .video-controls { border-radius: 0 0 15px 15px; }
 .video-click-overlay {
   position: absolute;
   top: 0;
@@ -1953,6 +1960,11 @@ button:focus-visible, input:focus-visible, select:focus-visible {
     background: var(--bg-surface);
   }
   .side-brand { display: none; }
+  .app-shell:has(.scaled-embed) .side-nav {
+    inset: var(--visible-bottom, 100dvh) auto auto 0;
+    width: var(--visible-width, 100vw);
+    transform: translateY(-100%);
+  }
   .side-nav-links { flex-direction: row; justify-content: space-around; }
   body:has(#agentation-root) .side-nav-links { padding-right: 44px; }
   .side-nav-item { width: 54px; }
