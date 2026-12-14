@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+repo=https://github.com/EmreVarank/subscript.git
+api=https://api.github.com/repos/EmreVarank/subscript/actions/workflows/ci.yml/runs
+work=/opt/subscript
+state=/var/lib/subscript-release
+service=subscript-app-1
+image=subscript-app:latest
+baseline=dda9fd0871bf378cb69f9020de592b636cd7f50d
+mode=${1:---check}
+[[ $# -le 1 && "$mode" =~ ^--(check|apply|install)$ ]] || exit 64
+
+head_sha() {
+  local sha
+  sha=$(git ls-remote --exit-code "$repo" refs/heads/main | cut -f1)
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
+  printf '%s\n' "$sha"
+}
+workflow_ok() {
+  curl --fail --silent --show-error --max-time 20 --get "$api" \
+    --data-urlencode branch=main --data-urlencode event=push \
+    --data-urlencode "head_sha=$1" --data-urlencode per_page=10 |
+    python3 -c 'import json,sys
+runs=json.load(sys.stdin).get("workflow_runs", [])
+matches=[r for r in runs if r.get("head_sha")==sys.argv[1] and r.get("head_branch")=="main" and r.get("event")=="push" and r.get("head_repository",{}).get("full_name","").lower()=="emrevarank/subscript"]
+if not matches:
+    raise SystemExit(1)
+latest=max(matches, key=lambda r:r["run_number"])
+print("CI:",latest.get("status"),latest.get("conclusion"))
+raise SystemExit(0 if latest.get("status")=="completed" and latest.get("conclusion")=="success" else 1)' "$1"
+}
+health() {
+  curl -fsS --max-time 7 http://127.0.0.1:8080/healthz | grep -q '"status":"ok"'
+}
+preflight() {
+  cd "$work"
+  [[ "$(docker compose -p subscript config --images)" == subscript-app ]] || { echo "Compose imajı beklenenden farklı"; exit 1; }
+  docker inspect -f '{{range .Mounts}}{{println .Name .Destination}}{{end}}' "$service" |
+    grep -Fxq 'subscript_app_data /app/data'
+  docker inspect -f '{{range .Mounts}}{{println .Name .Destination}}{{end}}' "$service" |
+    grep -Fxq 'subscript_app_content /app/content'
+  health
+}
+main=$(head_sha)
+echo "GitHub main: $main"
+preflight
+workflow_ok "$main" || { echo "Bu sürüm için başarılı CI doğrulanmadı; canlıya dokunulmadı."; exit 0; }
+if [[ "$mode" == --check ]]; then
+  echo 'KONTROL TAMAM: Compose, sağlık ve CI doğrulandı. Canlıya dokunulmadı.'
+  exit 0
+fi
+install -d -m 700 "$state"
+exec 9>"$state/lock"
+flock -n 9 || { echo "Bir yayın zaten çalışıyor."; exit 0; }
+if [[ "$mode" == --install ]]; then
+  [[ "$main" == "$baseline" && ! -e "$state/deployed" ]] || { echo "İlk kurulum için beklenen sürüm değişti veya kurulum zaten yapılmış."; exit 1; }
+  [[ "$(docker inspect -f '{{.Image}}' "$service")" == "$(docker image inspect -f '{{.Id}}' subscript:release-9de3988)" ]] ||
+    { echo "Test edilen mevcut imaj doğrulanamadı."; exit 1; }
+  install -m 700 "$0" /usr/local/sbin/subscript-auto-deploy
+  cat > /etc/systemd/system/subscript-auto-deploy.service <<'UNIT'
+[Unit]
+Description=Deploy tested Subscript main releases
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/subscript-auto-deploy --apply
+TimeoutStartSec=25min
+UNIT
+  cat > /etc/systemd/system/subscript-auto-deploy.timer <<'UNIT'
+[Unit]
+Description=Check for new tested Subscript releases
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+Unit=subscript-auto-deploy.service
+
+[Install]
+WantedBy=timers.target
+UNIT
+  printf '%s\n' "$baseline" > "$state/deployed"
+  systemctl daemon-reload
+  systemctl enable --now subscript-auto-deploy.timer
+  systemctl is-active subscript-auto-deploy.timer
+  echo 'OTOMATIK YAYIN ZAMANLAYICISI ACIK; MEVCUT SURUM YENIDEN BASLATILMADI.'
+  exit 0
+fi
+[[ -f "$state/deployed" ]] || { echo "İlk kurulum yapılmadan yayın yapılmaz."; exit 1; }
+previous=$(cat "$state/deployed")
+[[ "$previous" =~ ^[0-9a-f]{40}$ ]] || exit 1
+[[ "$main" != "$previous" ]] || { echo "Zaten güncel."; exit 0; }
+[[ ! -f "$state/failed" || "$(cat "$state/failed")" != "$main" ]] ||
+  { echo "Bu sürüm daha önce geri alındı; otomatik tekrar yok."; exit 1; }
+tmp=$(mktemp -d "$state/build-XXXXXX")
+activated=0
+old=
+finish() {
+  local code=$?
+  trap - EXIT
+  if [[ "$activated" == 1 ]]; then
+    printf '%s\n' "$main" > "$state/failed"
+    docker tag "$old" "$image" &&
+      docker compose -p subscript up -d --no-deps --no-build --pull never --force-recreate --wait --wait-timeout 90 app &&
+      health && echo "Eski imajla sağlık kontrolü geçti." || echo "GERI DONUS DOGRULANAMADI; SUNUCUYU KONTROL ET." >&2
+  fi
+  rm -rf -- "$tmp"
+  return "$code"
+}
+trap finish EXIT
+git -C "$tmp" init -q
+git -C "$tmp" fetch -q --depth 1 "$repo" "$main"
+git -C "$tmp" checkout -q --detach FETCH_HEAD
+[[ "$(git -C "$tmp" rev-parse HEAD)" == "$main" ]] || exit 1
+# CI checked the source; check the precise image on this server before touching prod.
+tag="subscript:release-$main"
+docker build --label "org.opencontainers.image.revision=$main" -t "$tag" "$tmp"
+bash "$tmp/ops/publish-checked-image.sh" "$tag"
+[[ "$(head_sha)" == "$main" ]] || { echo "Main değişti; eski aday dağıtılmadı."; exit 0; }
+preflight
+data=$(docker volume inspect -f '{{.Mountpoint}}' subscript_app_data)
+content=$(docker volume inspect -f '{{.Mountpoint}}' subscript_app_content)
+[[ -d "$data" && -d "$content" ]] || exit 1
+# Refuse to start a release if snapshots could crowd the root filesystem.
+needed=$(du -sb "$data" "$content" | awk '{s+=$1} END{printf "%.0f\n",s}')
+free=$(df -B1 --output=avail "$state" | tail -1 | tr -d ' ')
+(( free > 2 * needed + 1073741824 )) || { echo 'Yedek için yeterli disk alanı yok.'; exit 1; }
+backup=$(mktemp -d "$state/backup-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
+old=$(docker inspect -f '{{.Image}}' "$service")
+docker tag "$old" "subscript-rollback:$(basename "$backup")"
+activated=1
+docker compose -p subscript stop app
+tar -czf "$backup/data.tar.gz" -C "$data" .
+tar -czf "$backup/content.tar.gz" -C "$content" .
+gzip -t "$backup/data.tar.gz" "$backup/content.tar.gz"
+docker tag "$tag" "$image"
+docker compose -p subscript up -d --no-deps --no-build --pull never --force-recreate --wait --wait-timeout 90 app
+health
+printf '%s\n' "$main" > "$state/deployed.tmp"
+mv "$state/deployed.tmp" "$state/deployed"
+activated=0
+echo "YAYIN TAMAM: $main"
