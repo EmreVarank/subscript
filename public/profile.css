@@ -148,3 +148,11 @@ body.dark-theme #profileMenu #profileLogout { color:#ff9e92; }
 @media (max-width: 360px) {
   #headerProfileName { display:none; }
 }
+
+#faceEditor #faceChoices button[data-key="gender"] {
+  max-width:none; aspect-ratio:auto; min-height:40px; border-radius:11px;
+  border:1px solid var(--line); font-size:14px;
+}
+#faceEditor #faceChoices button[data-key="gender"][aria-pressed=true] {
+  background:#356855; border-color:#356855; color:white;
+}

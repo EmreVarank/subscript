@@ -1611,12 +1611,26 @@ async function api(req, res, url) {
     const verifiedUsers = database.prepare("SELECT COUNT(*) AS count FROM users WHERE email_verified = 1").get().count;
     const totalProgress = database.prepare("SELECT COUNT(*) AS count FROM user_progress WHERE completed = 1").get().count;
     const clips = catalog();
+    // Include empty days so that the chart always covers the same seven calendar days in Turkey.
+    const registrations = database.prepare(`
+      WITH RECURSIVE days(day) AS (
+        SELECT date('now', '+3 hours', '-6 days')
+        UNION ALL SELECT date(day, '+1 day') FROM days WHERE day < date('now', '+3 hours')
+      ), counts AS (
+        SELECT date(created_at, '+3 hours') AS day, COUNT(*) AS count
+        FROM users WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+3 hours', 'start of day', '-6 days', '-3 hours')
+        GROUP BY day
+      )
+      SELECT days.day, COALESCE(counts.count, 0) AS count
+      FROM days LEFT JOIN counts USING(day) ORDER BY days.day
+    `).all();
     const recentUsers = database.prepare(
       "SELECT id, name, email, level, plan, email_verified, created_at FROM users ORDER BY created_at DESC LIMIT 8"
     ).all();
 
     return send(res, 200, {
       totalUsers,
+      registrations,
       verifiedUsers,
       totalProgress,
       clipCount: clips.length,

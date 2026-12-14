@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+
   <style>
     body { font-family: 'Sofia Sans', sans-serif; background: #f5f2ea; color: #17211d; }
     .mono { font-family: 'Sofia Sans', sans-serif; }
@@ -53,7 +53,7 @@
     body .border-indigo-500\/20, body .border-indigo-500\/30 { border-color: rgba(72,116,103,.28) !important; }
     body input, body select { color: #17211d !important; background: #fffdf9 !important; border-color: #d7d0c3 !important; }
   </style>
-  <link rel="stylesheet" href="/admin.css?v=1">
+  <link rel="stylesheet" href="/admin.css?v=2">
 </head>
 <body class="min-h-screen p-6 md:p-10">
   <div class="admin-shell">
@@ -68,98 +68,112 @@
     </aside>
     <main class="admin-content admin-workspace max-w-6xl space-y-8">
     <!-- Header -->
+
     <header class="admin-heading">
-      <div><h1>Yönetim paneli</h1><p>Klipler, kullanıcılar ve pratik istatistikleri</p></div>
-      <div class="admin-actions">
-        <a href="/ogren">← Öğrenmeye dön</a>
-        <button id="refreshBtn" type="button">↻ Yenile</button>
-      </div>
+      <div><h1>Yönetim paneli</h1><p id="adminUpdated" role="status">Veriler yükleniyor…</p></div>
+      <button id="refreshBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6M3 20v-6h6 M4 9a8.5 8.5 0 0116-1M20 15a8.5 8.5 0 01-16 1"/></svg>Yenile</button>
     </header>
-
-    <!-- Auth Error Alert -->
-    <div id="authAlert" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+    <div id="authAlert" class="hidden" role="alert"></div>
+    <nav class="adm-tabs" aria-label="Yönetim"><button data-panel="0" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>Genel bakış</button>
+      <button data-panel="1" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3z M10 9l5 3-5 3z"/></svg>Klipler</button>
+      <button data-panel="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg>Klip ekle</button></nav>
+    <section data-admin-page="0">
+      <div class="admin-metrics"><article><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-2a5 5 0 00-5-5H7a5 5 0 00-5 5v2 M12 7a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0 M16 4a3 3 0 010 6m1 4q5 0 5 7"/></svg></i><span>Kullanıcı</span><strong id="statTotalUsers">—</strong><small id="hintTotalUsers">Toplam kayıt</small></article>
+        <article><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 4v6q0 6-9 10-9-4-9-10V6z M8 12l3 3 5-6"/></svg></i><span>Doğrulama</span><strong id="statVerifiedUsers">—</strong><small id="hintVerifiedUsers">E-posta</small></article>
+        <article><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 100 18 9 9 0 000-18 M8 12l3 3 5-6"/></svg></i><span>Tamamlanan</span><strong id="statTotalProgress">—</strong><small id="hintTotalProgress">Pratik parçası</small></article>
+        <article><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3z M10 9l5 3-5 3z"/></svg></i><span>Yayındaki klip</span><strong id="statClipCount">—</strong><small id="hintClipCount">Toplam süre</small></article></div>
+      <div class="adm-insights">
+        <article class="adm-card">
+          <h2>Yeni kayıtlar</h2><p id="weeklyTotal">Son 7 gün</p>
+          <div id="admWeek"></div>
+        </article>
+        <article class="adm-card">
+          <h2>Seviyelere göre klipler</h2><p>Seviyeyi seçerek klipleri incele.</p>
+          <div id="admLevels"></div>
+        </article>
+      </div>
+    <!-- Recent Users Table -->
+    <div class="adm-card adm-recent">
+      <h2>Son kayıtlar</h2><p>En yeni 8 hesap</p>
       <div>
-        ⚠️ Yönetici paneline ve AI video işleme motoruna erişmek için <strong>admin hesabı</strong> ile giriş yapmalısınız.
-      </div>
-      <a href="/" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 font-bold text-amber-200 transition text-xs whitespace-nowrap">
-        Giriş Yapmak İçin Tıkla →
-      </a>
-    </div>
-
-    <!-- KPI Stats Cards -->
-    <div class="admin-metrics grid grid-cols-2 md:grid-cols-4 gap-4">
-      <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800">
-        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Toplam Kullanıcı</span>
-        <div id="statTotalUsers" class="text-3xl font-extrabold text-white mt-2">—</div>
-        <span class="text-xs text-emerald-400 mt-1 inline-block">Aktif hesaplar</span>
-      </div>
-      <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800">
-        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Doğrulanmış E-posta</span>
-        <div id="statVerifiedUsers" class="text-3xl font-extrabold text-indigo-400 mt-2">—</div>
-        <span class="text-xs text-slate-400 mt-1 inline-block">Doğrulama oranı</span>
-      </div>
-      <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800">
-        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Tamamlanan Pratik</span>
-        <div id="statTotalProgress" class="text-3xl font-extrabold text-emerald-400 mt-2">—</div>
-        <span class="text-xs text-slate-400 mt-1 inline-block">Başarılı egzersiz parçası</span>
-      </div>
-      <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800">
-        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Yayındaki Klipler</span>
-        <div id="statClipCount" class="text-3xl font-extrabold text-amber-400 mt-2">—</div>
-        <span class="text-xs text-slate-400 mt-1 inline-block">Katalogda hazır</span>
+        <table>
+          <thead>
+            <tr>
+              <th>Kullanıcı</th>
+              <th>E-posta</th>
+              <th>Seviye</th>
+              <th>Plan</th>
+              <th>E-posta durumu</th>
+              <th>Kayıt Tarihi</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody">
+            <tr>
+              <td colspan="6">Yükleniyor…</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
 
-    <!-- Main Grid: Clips Management & Add Clip -->
-    <div class="admin-catalog grid grid-cols-1 lg:grid-cols-3 gap-8">
-      <!-- Clips Table (2 cols) -->
-      <div class="lg:col-span-2 space-y-4">
-        <div class="flex justify-between items-center">
-          <h2 class="text-lg font-bold text-white">Klip kataloğu</h2>
-          <span id="clipsCountBadge" class="text-xs px-2 py-1 rounded bg-slate-800 text-slate-300 font-mono">0 klip</span>
+    </section>
+    <section data-admin-page="1" class="admin-catalog" hidden>
+      <!-- Klip kataloğu -->
+      <div class="adm-card">
+        <div>
+          <h2>Klip kataloğu</h2>
+          <span id="clipsCountBadge">0 klip</span>
         </div>
 
-        <div class="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
-          <table class="w-full text-left text-sm text-slate-300">
-            <thead class="bg-slate-950/60 text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800">
+        <div class="adm-filters">
+          <input type="search" id="clipQuery" aria-label="Klip ara" placeholder="Başlık veya klip kimliği ara">
+          <select id="clipFilter" aria-label="Seviye"><option value="">Tüm seviyeler</option></select>
+          <select id="clipSort" aria-label="Sırala"><option value="">Katalog sırası</option><option value="name">Başlık (A–Z)</option><option value="duration">En uzun önce</option></select>
+        </div>
+        <div>
+          <table>
+            <thead>
               <tr>
-                <th class="p-4">Başlık / Dizi</th>
-                <th class="p-4">Seviye</th>
-                <th class="p-4">Süre</th>
-                <th class="p-4 text-right">İşlem</th>
+                <th>Başlık / Dizi</th>
+                <th>Seviye</th>
+                <th>Süre</th>
+                <th>İşlem</th>
               </tr>
             </thead>
-            <tbody id="clipsTableBody" class="divide-y divide-slate-800/60">
+            <tbody id="clipsTableBody">
               <tr>
-                <td colspan="4" class="p-6 text-center text-slate-500">Klipler yükleniyor…</td>
+                <td colspan="4">Klipler yükleniyor…</td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <!-- Add New Clip Form (1 col) -->
-      <div class="space-y-6">
+
+    </section>
+    <section data-admin-page="2" hidden>
+      <!-- Klip ekleme -->
+      <div class="adm-forms">
         <!-- 1. AI Otomatik Transkripsiyon Kartı -->
-        <div class="space-y-4">
-          <div class="flex items-center gap-2">
-            <span class="text-xl">⚡</span>
-            <h2 class="text-lg font-bold text-white">YouTube’dan klip ekle</h2>
+        <div>
+          <div>
+
+            <h2>YouTube’dan klip ekle</h2>
           </div>
-          <div class="p-6 rounded-2xl bg-gradient-to-b from-indigo-950/40 to-slate-900 border border-indigo-500/30 space-y-4">
-            <p class="text-xs text-indigo-200">YouTube linkini yapıştırın; Whisper yapay zekası videoyu indirip saniye saniye cümlelere bölsün.</p>
-            <form id="aiTranscribeForm" class="space-y-3">
+          <div>
+            <p>Video bağlantısını gir. Whisper sesi metne çevirip cümlelere ayırır.</p>
+            <form id="aiTranscribeForm">
               <div>
-                <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">YouTube Video URL</label>
-                <input type="url" id="aiUrl" required placeholder="https://www.youtube.com/watch?v=..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-indigo-500">
+                <label for="aiUrl">YouTube Video URL</label>
+                <input type="url" id="aiUrl" required placeholder="https://www.youtube.com/watch?v=...">
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Dizi / Film Başlığı</label>
-                <input type="text" id="aiTitle" required placeholder="Breaking Bad · Sezon 2" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-indigo-500">
+                <label for="aiTitle">Dizi / Film Başlığı</label>
+                <input type="text" id="aiTitle" required placeholder="Breaking Bad · Sezon 2">
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Hedef Seviye</label>
-                <select id="aiLevel" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-indigo-500">
+                <label for="aiLevel">Hedef Seviye</label>
+                <select id="aiLevel">
                   <option value="A1">A1 (Başlangıç)</option>
                   <option value="A2">A2 (Temel)</option>
                   <option value="B1" selected>B1 (Orta)</option>
@@ -167,38 +181,38 @@
                   <option value="C1">C1 (İleri)</option>
                 </select>
               </div>
-              <button type="submit" id="aiSubmitBtn" class="w-full py-2.5 rounded-xl font-bold text-sm bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2">
-                <span>Yapay Zekayı Başlat 🚀</span>
+              <button type="submit" id="aiSubmitBtn">
+                <span>Transkripsiyonu başlat</span>
               </button>
             </form>
             <!-- Canlı İlerleme Konsolu -->
-            <div id="aiConsoleBox" class="hidden space-y-2 mt-4 pt-4 border-t border-slate-800">
-              <div class="flex justify-between items-center text-xs">
-                <span class="font-bold text-indigo-400" id="aiJobStatus">İşleniyor…</span>
-                <span class="font-mono text-slate-500" id="aiJobId"></span>
+            <div id="aiConsoleBox" class="hidden">
+              <div>
+                <span id="aiJobStatus">İşleniyor…</span>
+                <span id="aiJobId"></span>
               </div>
-              <div id="aiLogs" class="bg-black/70 rounded-xl p-3 font-mono text-xs text-emerald-400 max-h-40 overflow-y-auto space-y-1 border border-slate-800"></div>
+              <div id="aiLogs"></div>
             </div>
           </div>
         </div>
 
         <!-- 2. Manuel JSON Bağlama Kartı -->
-        <div class="space-y-4">
-          <h2 class="text-lg font-bold text-slate-400 text-sm">JSON dosyasından ekle</h2>
-          <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
-            <form id="addClipForm" class="space-y-3">
+        <div>
+          <h2>JSON dosyasından ekle</h2><p>Sunucudaki hazır bir klip dosyasını kataloğa bağla.</p>
+          <div>
+            <form id="addClipForm">
               <div>
-                <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Klip ID (Slug)</label>
-                <input type="text" id="newClipId" required placeholder="ornek-film-adi" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-indigo-500">
+                <label for="newClipId">Klip ID (Slug)</label>
+                <input type="text" id="newClipId" required placeholder="ornek-film-adi">
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Başlık</label>
-                <input type="text" id="newClipTitle" required placeholder="The Godfather" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-indigo-500">
+                <label for="newClipTitle">Başlık</label>
+                <input type="text" id="newClipTitle" required placeholder="The Godfather">
               </div>
-              <div class="grid grid-cols-2 gap-2">
+              <div>
                 <div>
-                  <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Seviye</label>
-                  <select id="newClipLevel" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-indigo-500">
+                  <label for="newClipLevel">Seviye</label>
+                  <select id="newClipLevel">
                     <option value="A1">A1</option>
                     <option value="A2">A2</option>
                     <option value="B1" selected>B1</option>
@@ -207,47 +221,24 @@
                   </select>
                 </div>
                 <div>
-                  <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">YouTube ID</label>
-                  <input type="text" id="newClipYtId" required placeholder="4m8f8dLa_ig" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-indigo-500">
+                  <label for="newClipYtId">YouTube ID</label>
+                  <input type="text" id="newClipYtId" required placeholder="4m8f8dLa_ig">
                 </div>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">JSON Veri Yolu</label>
-                <input type="text" id="newClipDataFile" required placeholder="clips/the-godfather.json" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-indigo-500">
+                <label for="newClipDataFile">JSON Veri Yolu</label>
+                <input type="text" id="newClipDataFile" required placeholder="clips/the-godfather.json">
               </div>
-              <div id="addClipStatus" class="text-xs font-medium"></div>
-              <button type="submit" id="addClipSubmitBtn" class="w-full py-2.5 rounded-xl font-bold text-sm bg-slate-800 hover:bg-slate-700 text-white transition">
+              <div id="addClipStatus"></div>
+              <button type="submit" id="addClipSubmitBtn">
                 Kataloğa Ekle
               </button>
             </form>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- Recent Users Table -->
-    <div class="space-y-4 pt-4">
-      <h2 class="text-lg font-bold text-white">Son kayıtlar</h2>
-      <div class="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
-        <table class="w-full text-left text-sm text-slate-300">
-          <thead class="bg-slate-950/60 text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800">
-            <tr>
-              <th class="p-4">Kullanıcı</th>
-              <th class="p-4">E-posta</th>
-              <th class="p-4">Seviye</th>
-              <th class="p-4">Plan</th>
-              <th class="p-4">Doğrulandı</th>
-              <th class="p-4">Kayıt Tarihi</th>
-            </tr>
-          </thead>
-          <tbody id="usersTableBody" class="divide-y divide-slate-800/60">
-            <tr>
-              <td colspan="6" class="p-6 text-center text-slate-500">Yükleniyor…</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    </section>
     <!-- Sentence / Transkripsiyon Editör Modalı -->
     <div id="sentenceModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
@@ -302,7 +293,6 @@
         </div>
       </div>
     </div>
-  </div>
   </main>
   </div>
 
@@ -314,7 +304,7 @@
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#039;");
 
-    async function apiRequest(path, options = {}) {
+    async function adminRequest(path, options = {}) {
       const res = await fetch(path, {
         ...options,
           credentials: "same-origin",
@@ -329,77 +319,110 @@
       return data;
     }
 
+    const adminEl = id => document.getElementById(id);
+    let adminClips = [];
+    function switchPanel(index) {
+      document.querySelectorAll("[data-admin-page]").forEach(page => page.hidden = page.dataset.adminPage !== index);
+      document.querySelectorAll(".adm-tabs button").forEach(button => button.setAttribute("aria-pressed", button.dataset.panel === index));
+    }
+    document.querySelectorAll(".adm-tabs button").forEach(button => button.onclick = () => switchPanel(button.dataset.panel));
+
+    function renderCatalog() {
+      const query = adminEl("clipQuery").value.trim().toLowerCase();
+      const level = adminEl("clipFilter").value;
+      const sort = adminEl("clipSort").value;
+      const clips = adminClips.filter(c => (!level || level === c.level) &&
+        (c.title + " " + c.id).toLowerCase().includes(query));
+      if (sort === "name") clips.sort((a,b) => a.title.localeCompare(b.title, "tr"));
+      if (sort === "duration") clips.sort((a,b) => (b.durationSeconds || 0) - (a.durationSeconds || 0));
+      adminEl("clipsCountBadge").textContent = clips.length + " klip";
+      adminEl("clipsTableBody").innerHTML = clips.map(c => {
+        const duration = Math.round(c.durationSeconds || 0);
+        return `<tr data-clip="${adminEscapeHtml(c.id)}">
+          <td><div class="adm-title"><span class="adm-cover"><img loading="lazy" alt="" src="https://img.youtube.com/vi/${adminEscapeHtml(c.youtubeId)}/default.jpg"></span>
+          <div><b>${adminEscapeHtml(c.title)}</b><p>${adminEscapeHtml(c.id)}</p></div></div></td>
+          <td><b class="adm-tag">${adminEscapeHtml(c.level)}</b></td>
+          <td>${duration ? Math.floor(duration/60)+":"+String(duration%60).padStart(2,"0") : "—"}</td>
+          <td><button>Cümleleri düzenle</button> <button data-delete>Sil</button></td>
+        </tr>`;
+      }).join("") || '<tr><td colspan="4">Klip bulunamadı.</td></tr>';
+      adminEl("clipsTableBody").querySelectorAll("img").forEach(img => {
+        img.onerror = () => img.remove();
+        if (img.complete && !img.naturalWidth) img.remove();
+      });
+    }
+    adminEl("clipsTableBody").onclick = event => {
+      const row = event.target.closest("[data-clip]");
+      if (row) (event.target.closest("[data-delete]") ? deleteClip : openSentenceEditor)(row.dataset.clip);
+    };
+    adminEl("clipQuery").oninput = adminEl("clipFilter").onchange = adminEl("clipSort").onchange = renderCatalog;
+    adminEl("admLevels").onclick = event => {
+      const button = event.target.closest("[data-admin-level]");
+      if (!button) return;
+      adminEl("clipFilter").value = button.dataset.adminLevel;
+      adminEl("clipQuery").value = "";
+      renderCatalog();
+      switchPanel("1");
+      adminEl("clipQuery").focus();
+    };
+
+    function renderInsights(data) {
+      const days = data.registrations || [];
+      const total = days.reduce((sum,d) => sum + d.count, 0);
+      const max = Math.max(1, ...days.map(d => d.count));
+      adminEl("weeklyTotal").textContent = days.length ? "Son 7 gün · " + total + " yeni hesap" : "Haftalık kayıt verisi alınamadı.";
+      adminEl("admWeek").innerHTML = days.map(({day,count},i) => {
+        const date = new Date(day+"T12:00:00Z").toLocaleDateString("tr-TR",{weekday:"short",timeZone:"Europe/Istanbul"});
+        return `<div title="${day}"><b>${count}</b><i style="height:${count/max*68}%"></i><span>${i===6 ? "Bugün" : date}</span></div>`;
+      }).join("");
+      const levels = [...new Set(["A1","A2","B1","B2","C1",...adminClips.map(c => c.level)])].sort();
+      const selected = adminEl("clipFilter").value;
+      adminEl("clipFilter").replaceChildren(new Option("Tüm seviyeler",""), ...levels.map(l => new Option(l,l)));
+      adminEl("clipFilter").value = levels.includes(selected) ? selected : "";
+      adminEl("admLevels").innerHTML = levels.map(level => {
+        const count = adminClips.filter(c => c.level===level).length;
+        return `<button data-admin-level="${adminEscapeHtml(level)}">${adminEscapeHtml(level)}<span><i style="width:${100*count/(data.clipCount||1)}%"></i></span>${count}</button>`;
+      }).join("");
+    }
+
     async function loadOverview() {
-      const alertEl = document.getElementById("authAlert");
+      const alertEl = adminEl("authAlert");
+      adminEl("refreshBtn").disabled = true;
       try {
-        const data = await apiRequest("/api/admin/overview");
+        const data = await adminRequest("/api/admin/overview");
         alertEl.classList.add("hidden");
-
-        // KPI
-        document.getElementById("statTotalUsers").textContent = data.totalUsers;
-        document.getElementById("statVerifiedUsers").textContent = `${data.verifiedUsers} / ${data.totalUsers}`;
-        document.getElementById("statTotalProgress").textContent = data.totalProgress;
-        document.getElementById("statClipCount").textContent = data.clipCount;
-        document.getElementById("clipsCountBadge").textContent = `${data.clipCount} klip`;
-
-        // Klipler Tablosu
-        const clipsBody = document.getElementById("clipsTableBody");
-        if (data.clips.length === 0) {
-          clipsBody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-500">Henüz klip yok.</td></tr>`;
-        } else {
-          clipsBody.innerHTML = data.clips.map(c => `
-            <tr class="hover:bg-slate-800/40 transition cursor-pointer" onclick="openSentenceEditor('${c.id}')">
-              <td class="p-4 font-semibold text-white flex items-center gap-3">
-                <img src="https://img.youtube.com/vi/${adminEscapeHtml(c.youtubeId)}/default.jpg" class="w-12 h-8 object-cover rounded-lg border border-slate-700" alt="">
-                <div>
-                  <div class="hover:text-indigo-400 transition flex items-center gap-2">
-                    <span>${adminEscapeHtml(c.title)}</span>
-                  </div>
-                  <div class="text-xs text-slate-500 font-mono">${adminEscapeHtml(c.id)}</div>
-                </div>
-              </td>
-              <td class="p-4">
-                <span class="px-2 py-0.5 rounded text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">${adminEscapeHtml(c.level || "B1")}</span>
-              </td>
-              <td class="p-4 text-slate-400 font-mono text-xs">${Math.round(c.durationSeconds || 0)}s</td>
-              <td class="p-4 text-right space-x-2" onclick="event.stopPropagation()">
-                <button onclick="openSentenceEditor('${c.id}')" class="px-3 py-1 text-xs font-semibold rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 transition">
-                  Cümleleri Düzenle 📝
-                </button>
-                <button onclick="deleteClip('${c.id}')" class="px-3 py-1 text-xs font-semibold rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition">
-                  Sil
-                </button>
-              </td>
-            </tr>
-          `).join("");
-        }
-
-        // Kullanıcılar Tablosu
-        const usersBody = document.getElementById("usersTableBody");
-        if (!data.recentUsers || data.recentUsers.length === 0) {
-          usersBody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-500">Kullanıcı bulunamadı.</td></tr>`;
-        } else {
-          usersBody.innerHTML = data.recentUsers.map(u => `
-            <tr class="hover:bg-slate-800/40 transition">
-              <td class="p-4 font-semibold text-white">${adminEscapeHtml(u.name)}</td>
-              <td class="p-4 font-mono text-xs text-slate-300">${adminEscapeHtml(u.email)}</td>
-              <td class="p-4"><span class="px-2 py-0.5 rounded text-xs font-bold bg-slate-800 text-slate-300">${adminEscapeHtml(u.level || "—")}</span></td>
-              <td class="p-4"><span class="px-2 py-0.5 rounded text-xs font-bold ${u.plan === 'pro' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-slate-800 text-slate-400'}">${(u.plan || 'free').toUpperCase()}</span></td>
-              <td class="p-4">${u.email_verified ? '<span class="text-emerald-400 font-bold">✓ Evet</span>' : '<span class="text-slate-500">✕ Hayır</span>'}</td>
-              <td class="p-4 text-xs text-slate-400">${new Date(u.created_at).toLocaleDateString('tr-TR')}</td>
-            </tr>
-          `).join("");
-        }
+        adminClips = data.clips.map(c => ({...c, level:c.level || "B1"}));
+        adminEl("statTotalUsers").textContent = data.totalUsers;
+        adminEl("statVerifiedUsers").textContent = data.totalUsers ? "%" + Math.round(100*data.verifiedUsers/data.totalUsers) : "—";
+        adminEl("hintVerifiedUsers").textContent = data.verifiedUsers + " onaylı e-posta";
+        adminEl("statTotalProgress").textContent = data.totalProgress;
+        adminEl("statClipCount").textContent = data.clipCount;
+        adminEl("hintClipCount").textContent = Math.round(adminClips.reduce((n,c) => n + (c.durationSeconds || 0),0)/60) + " dk içerik";
+        renderInsights(data);
+        renderCatalog();
+        adminEl("usersTableBody").innerHTML = data.recentUsers.map(u => `
+          <tr>
+            <td><b>${adminEscapeHtml(u.name)}</b></td>
+            <td>${adminEscapeHtml(u.email)}</td>
+            <td>${adminEscapeHtml(u.level || "—")}</td>
+            <td>${u.plan === "pro" ? "Pro" : "Ücretsiz"}</td>
+            <td>${u.email_verified ? '<b class="adm-tag">Doğrulandı</b>' : 'Bekliyor'}</td>
+            <td>${new Date(u.created_at).toLocaleDateString("tr-TR")}</td>
+          </tr>`).join("") || '<tr><td colspan="6">Henüz kayıt yok.</td></tr>';
+        adminEl("adminUpdated").textContent = "Son güncelleme · " + new Date().toLocaleTimeString("tr-TR");
       } catch (err) {
         alertEl.classList.remove("hidden");
-        alertEl.textContent = `⚠️ Yönetici paneli hatası: ${err.message}.`;
+        alertEl.textContent = err.message;
+        adminEl("adminUpdated").textContent = "Veriler güncellenemedi";
+      } finally {
+        adminEl("refreshBtn").disabled = false;
       }
     }
 
     async function deleteClip(id) {
       if (!confirm(`"${id}" klibini katalogdan silmek istediğinize emin misiniz?`)) return;
       try {
-        await apiRequest(`/api/admin/clips/${encodeURIComponent(id)}`, { method: "DELETE" });
+        await adminRequest(`/api/admin/clips/${encodeURIComponent(id)}`, { method: "DELETE" });
         loadOverview();
       } catch (err) {
         alert("Silme hatası: " + err.message);
@@ -424,7 +447,7 @@
       modal.classList.remove("hidden");
 
       try {
-        const data = await apiRequest(`/api/clips/${encodeURIComponent(clipId)}`);
+        const data = await adminRequest(`/api/clips/${encodeURIComponent(clipId)}`);
         currentEditingData = data;
 
         titleEl.textContent = data.title;
@@ -450,8 +473,8 @@
                   data-sentence="${sIdx}" 
                   class="sentence-input w-full p-2.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-indigo-500 font-medium leading-relaxed resize-y"
                   rows="2"
-                >${s.text}</textarea>
-                ${blankWords ? `<div class="text-[11px] text-amber-300/80 flex items-center gap-1"><span>🎯 Hedef Boşluk Kelimeleri:</span> <strong class="text-amber-300">${blankWords}</strong></div>` : ''}
+                >${adminEscapeHtml(s.text)}</textarea>
+                ${blankWords ? `<div class="text-[11px] text-amber-300/80 flex items-center gap-1"><span>🎯 Hedef Boşluk Kelimeleri:</span> <strong class="text-amber-300">${adminEscapeHtml(blankWords)}</strong></div>` : ''}
               </div>
             `;
           }).join("");
@@ -470,7 +493,7 @@
         }).join("");
 
       } catch (err) {
-        container.innerHTML = `<div class="p-10 text-center text-rose-400 font-bold">Klip yüklenemedi: ${err.message}</div>`;
+        container.innerHTML = `<div class="p-10 text-center text-rose-400 font-bold">Klip yüklenemedi: ${adminEscapeHtml(err.message)}</div>`;
       }
     }
 
@@ -508,7 +531,7 @@
         currentEditingData.title = newTitle || currentEditingData.title;
         currentEditingData.level = newLevel;
 
-        await apiRequest(`/api/admin/clips/${encodeURIComponent(currentEditingClipId)}`, {
+        await adminRequest(`/api/admin/clips/${encodeURIComponent(currentEditingClipId)}`, {
           method: "PUT",
           body: JSON.stringify({
             title: newTitle,
@@ -552,7 +575,7 @@
         box.classList.remove("hidden");
         logsEl.innerHTML = `<div class="text-slate-400">Sunucuya istek iletiliyor…</div>`;
 
-        const res = await apiRequest("/api/admin/transcribe", {
+        const res = await adminRequest("/api/admin/transcribe", {
           method: "POST",
           body: JSON.stringify({ url, title, level })
         });
@@ -563,7 +586,7 @@
         // Periyodik durum kontrolü
         const interval = setInterval(async () => {
           try {
-            const job = await apiRequest(`/api/admin/jobs/${res.jobId}`);
+            const job = await adminRequest(`/api/admin/jobs/${res.jobId}`);
             if (job.logs && job.logs.length) {
               logsEl.innerHTML = job.logs.map(l => `<div>› ${adminEscapeHtml(l)}</div>`).join("");
               logsEl.scrollTop = logsEl.scrollHeight;
@@ -574,7 +597,7 @@
               statusEl.className = "font-bold text-emerald-400";
               statusEl.textContent = "✓ Başarıyla Tamamlandı!";
               btn.disabled = false;
-              btn.innerHTML = "Yapay Zekayı Başlat 🚀";
+              btn.innerHTML = "Transkripsiyonu başlat";
               loadOverview();
             } else if (job.status === "failed") {
               clearInterval(interval);
@@ -582,19 +605,19 @@
               statusEl.textContent = "✕ İşlem Başarısız";
               logsEl.innerHTML += `<div class="text-rose-400 font-bold mt-2">Hata: ${adminEscapeHtml(job.error || "Bilinmeyen hata")}</div>`;
               btn.disabled = false;
-              btn.innerHTML = "Yapay Zekayı Başlat 🚀";
+              btn.innerHTML = "Transkripsiyonu başlat";
             }
           } catch (err) {
             clearInterval(interval);
             btn.disabled = false;
-            btn.innerHTML = "Yapay Zekayı Başlat 🚀";
+            btn.innerHTML = "Transkripsiyonu başlat";
           }
         }, 1500);
 
       } catch (err) {
         alert("Transkripsiyon başlatılamadı: " + err.message);
         btn.disabled = false;
-        btn.innerHTML = "Yapay Zekayı Başlat 🚀";
+        btn.innerHTML = "Transkripsiyonu başlat";
       }
     });
 
@@ -617,7 +640,7 @@
         statusEl.className = "text-xs text-slate-400";
         statusEl.textContent = "Kaydediliyor…";
 
-        await apiRequest("/api/admin/clips", {
+        await adminRequest("/api/admin/clips", {
           method: "POST",
           body: JSON.stringify(payload)
         });
@@ -638,6 +661,7 @@
       document.getElementById("refreshBtn").addEventListener("click", loadOverview);
       return loadOverview();
     };
+    if (document.querySelector("main.admin-content")) window.initAdminPanel();
   </script>
   <script src="/agentation.js"></script>
 </body>

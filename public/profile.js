@@ -9,13 +9,14 @@ const faceOptions = {
   brows: ["Kaşlar", null, ["Yay","Düz","Kalkık"]],
   smile: ["İfade", null, ["Neşeli","Gülümseyen","Sakin","Şaşkın"]],
   specs: ["Gözlük", null, ["Yok","Yuvarlak","Köşeli"]],
-  bg: ["Arka plan", ["#ffd480","#a5e5ce","#cbb9ff","#ffad9c","#9dd7ff","#edb4d9"], ["Güneş","Nane","Lavanta","Mercan","Gökyüzü","Pembe"]]
+  bg: ["Arka plan", ["#ffd480","#a5e5ce","#cbb9ff","#ffad9c","#9dd7ff","#edb4d9"], ["Güneş","Nane","Lavanta","Mercan","Gökyüzü","Pembe"]],
+  gender: ["Cinsiyet", null, ["Nötr","Kadın","Erkek"]]
 };
 
 function faceFromAccount(user) {
   const legacy = { violet:4, sunset:4, ocean:3, mint:3, rose:5, slate:3 };
-  const fallback = [legacy[user.avatarColor] ?? 2,0,0,1,0,0,0,0,0,0];
-  const values = /^face1-[0-9]{10}$/.test(user.avatarSeed) ? user.avatarSeed.slice(6) : fallback;
+  const fallback = [legacy[user.avatarColor] ?? 2,0,0,1,0,0,0,0,0,0,0];
+  const values = /^(?:face1-[0-9]{10}|face2-[0-9]{11})$/.test(user.avatarSeed) ? user.avatarSeed.slice(6) : fallback;
   return Object.fromEntries(Object.entries(faceOptions).map(([key, option], i) =>
     [key, Number(values[i]) < option[2].length ? Number(values[i]) : fallback[i]]));
 }
@@ -24,6 +25,8 @@ function faceArt(face) {
   const tint = key => faceOptions[key][1][face[key]];
   const hair = tint("dye");
   const skin = tint("skin");
+  const feminine = face.gender === 1;
+  const masculine = face.gender === 2;
   const jaw = [
     "M18 50Q18 14 60 14T102 50V70C102 120 18 120 18 70Z",
     "M23 51Q23 15 60 15T97 51V66C97 125 23 125 23 66Z",
@@ -51,15 +54,21 @@ function faceArt(face) {
   return `<svg viewBox="0 0 120 120" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <rect width="120" height="120" fill="${tint("bg")}"/>
     <path fill="white" opacity=".18" d="M0 0H120L0 85Z"/>
+    ${feminine && face.hair < 2 ? `<path fill="${hair}" d="M15 45Q7 74 5 93Q10 116 47 106H85Q115 107 115 92L105 45Z"/>` : ""}
     ${face.hair===2 ? `<rect x="13" y="39" width="94" height="63" rx="15" fill="${hair}"/>` : ""}
     <g fill="${skin}"><circle cx="20" cy="67" r="12"/><circle cx="100" cy="67" r="12"/>
     <path transform="translate(0 4)" d="${jaw}" fill="#49251f" opacity=".16"/><path d="${jaw}"/></g>
     <path d="${jaw}" fill="none" stroke="#58241e" opacity=".12" stroke-width="2"/>
+    ${masculine ? `<path d="M31 89Q60 113 89 89Q60 119 31 89" fill="${hair}" opacity=".45"/>` : ""}
     <g fill="${hair}">${styles[face.hair]}</g>
     ${[-1,1].map(side=>`<g transform="translate(${60+side*19} 63)">
       <ellipse cx="${side*8}" cy="13" rx="8" ry="4" fill="#f96856" opacity=".46"/>
-      <path transform="scale(${-side} 1)" d="${["M-8-15Q0-21 7-16","M-8-16H7","M-8-20L7-15"][face.brows]}" fill="none" stroke="${hair}" stroke-width="4" stroke-linecap="round"/>
-      ${eye(side)}
+      <path transform="scale(${-side} 1)" d="${["M-8-15Q0-21 7-16","M-8-16H7","M-8-20L7-15"][face.brows]}" fill="none" stroke="${hair}" stroke-width="${masculine ? 6 : feminine ? 3 : 4}" stroke-linecap="round"/>
+      <g transform="scale(${masculine ? ".93 .84" : "1 1"})">
+        ${eye(side)}
+        ${feminine ? `<path transform="scale(${side} 1) translate(0 ${face.eyes===2 || (face.eyes===3 && side===1) ? 6 : face.eyes===1 ? 3 : 0})" d="M-5-10Q4-16 10-7L15-10M7-10L11-15" stroke="#30242b" fill="none" stroke-width="3" stroke-linecap="round"/>` : ""}
+      </g>
+      ${feminine ? `<circle cx="${side*23}" cy="14" r="4" fill="#ffd460" stroke="#fff3bd" stroke-width="1.5"/>` : ""}
       ${face.specs ? `<rect x="-16" y="-14" width="32" height="28" rx="${face.specs===1 ? 15 : 6}" stroke="#242237" stroke-width="3.5" fill="none"/>` : ""}
     </g>`).join("")}
     ${face.specs ? '<path d="M56 61H64" stroke="#242237" stroke-width="4"/>' : ""}
@@ -77,7 +86,7 @@ function setupFaceEditor() {
   const dialog = $("faceEditor");
   const controls = $("faceChoices");
   const message = $("avatarSaveMessage");
-  const tabs = [["skin","shape","bg"],["hair","dye"],["eyes","iris","brows"],["smile","specs"]];
+  const tabs = [["gender","skin","shape","bg"],["hair","dye"],["eyes","iris","brows"],["smile","specs"]];
   let draft, tab;
   function refresh() {
     $("facePreview").innerHTML = faceArt(draft);
@@ -85,7 +94,7 @@ function setupFaceEditor() {
     controls.innerHTML = tabs[tab].map(key => {
       const [title, colors, labels] = faceOptions[key];
       return `<fieldset><legend>${title}<small>${labels[draft[key]]}</small></legend><div class="${colors ? "tones" : "features"}">${labels.map((name, index) =>
-        `<button type="button" data-key="${key}" data-value="${index}" title="${name}" aria-label="${name}" aria-pressed="${draft[key]===index}">${colors ? `<i style="background:${colors[index]}"></i>` : faceArt({...draft, [key]: index})}</button>`
+        `<button type="button" data-key="${key}" data-value="${index}" title="${name}" aria-label="${name}" aria-pressed="${draft[key]===index}">${colors ? `<i style="background:${colors[index]}"></i>` : key==="gender" ? name : faceArt({...draft, [key]: index})}</button>`
       ).join("")}</div></fieldset>`;
     }).join("");
     message.textContent = "";
@@ -116,7 +125,7 @@ function setupFaceEditor() {
     controls.querySelector(`[data-key="${key}"][aria-pressed=true]`).focus({preventScroll:true});
   };
   $("shuffleFace").onclick = () => {
-    for (const key of Object.keys(draft)) draft[key] = Math.floor(Math.random()*faceOptions[key][2].length);
+    for (const key of Object.keys(draft)) if (key !== "gender") draft[key] = Math.floor(Math.random()*faceOptions[key][2].length);
     refresh();
   };
   $("resetFace").onclick = () => { draft = faceFromAccount(authUser); refresh(); };
@@ -124,7 +133,7 @@ function setupFaceEditor() {
   dialog.oncancel = event => { if (dialog.hasAttribute("aria-busy")) event.preventDefault(); };
   $("saveAvatarButton").onclick = async () => {
     if (!authUser || dialog.hasAttribute("aria-busy")) return;
-    const avatarSeed = "face1-" + Object.keys(faceOptions).map(key => draft[key]).join("");
+    const avatarSeed = "face2-" + Object.keys(faceOptions).map(key => draft[key]).join("");
     dialog.setAttribute("aria-busy","true");
     dialog.querySelectorAll("button").forEach(button => button.disabled = true);
     message.textContent = "Kaydediliyor…";

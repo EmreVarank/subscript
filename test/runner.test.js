@@ -814,6 +814,11 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
   });
   assert.equal(overview.status, 200);
   assert.ok(overview.data.totalUsers > 0);
+  const days = overview.data.registrations;
+  assert.equal(days.length, 7);
+  assert.equal(new Set(days.map(row => row.day)).size, 7);
+  assert.ok(days.at(-1).count >= 1);
+  assert.equal(days.reduce((sum, row) => sum + row.count, 0), overview.data.totalUsers);
   assert.ok(overview.data.clipCount >= 5);
 
   const adminPage = await fetch(`${BASE_URL}/admin.html`, {
