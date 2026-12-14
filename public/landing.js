@@ -7,10 +7,14 @@ const defaultClips = [
   { title: "The Godfather", level: "C1", youtubeId: "4m8f8dLa_ig" }
 ];
 
-let landingAuthenticated = false;
+let clips = [...defaultClips];
+const backdrop = document.getElementById("landingBackdrop");
+const previewImage = document.getElementById("heroPreviewImage");
+const previewMeta = document.getElementById("heroPreviewMeta");
 const clipGrid = document.getElementById("landingClipGrid");
 const count = document.getElementById("heroClipCount");
-
+let current = 0;
+let previewId = "the-office";
 const escapeHtml = (value) => String(value ?? "")
   .replace(/&/g, "&amp;")
   .replace(/</g, "&lt;")
@@ -18,31 +22,10 @@ const escapeHtml = (value) => String(value ?? "")
   .replace(/"/g, "&quot;")
   .replace(/'/g, "&#039;");
 
-const feature = document.getElementById("featuredClip");
-const featureImage = document.getElementById("heroPreviewImage");
-const backdrop = document.getElementById("landingBackdrop");
-const clipSlug = clip => clip.id || clip.title.toLowerCase().replaceAll(" ", "-");
-let previewId = "the-office";
-
-function renderLibrary(libraryClips, trialId) {
-  const trial = libraryClips.find(c => clipSlug(c) === trialId) || libraryClips[0];
-  previewId = clipSlug(trial);
-  featureImage.hidden = false;
-  featureImage.onerror = () => {
-    if (featureImage.src.endsWith("/maxresdefault.jpg")) {
-      featureImage.src = featureImage.src.replace("/maxresdefault.jpg", "/mqdefault.jpg");
-      backdrop.style.backgroundImage = `url("${featureImage.src}")`;
-    } else {
-      featureImage.hidden = true;
-    }
-  };
-  featureImage.src = `https://img.youtube.com/vi/${trial.youtubeId}/maxresdefault.jpg`;
-  backdrop.style.backgroundImage = `url("${featureImage.src}")`;
-  document.getElementById("heroPreviewMeta").textContent = `${trial.level || "B1"} · ${trial.title.toUpperCase()}`;
-  updateFeaturedLink();
-  count.textContent = libraryClips.length;
+function renderLibrary(libraryClips) {
+  if (!clipGrid) return;
   clipGrid.innerHTML = libraryClips.map((clip, index) => `
-    <a class="landing-clip" href="/ogren?data=${encodeURIComponent(clipSlug(clip))}">
+    <a class="landing-clip" href="/ogren?data=${encodeURIComponent(clip.id || clip.title.toLowerCase().replaceAll(" ", "-"))}">
       <span class="landing-clip-index">${String(index + 1).padStart(2, "0")}</span>
       <img src="https://img.youtube.com/vi/${escapeHtml(clip.youtubeId)}/mqdefault.jpg" alt="${escapeHtml(clip.title)}" loading="lazy" />
       <div><strong>${escapeHtml(clip.title)}</strong><small>${escapeHtml(clip.level || "B1")} · Dinleme pratiği</small></div>
@@ -50,21 +33,32 @@ function renderLibrary(libraryClips, trialId) {
   `).join("");
 }
 
-function updateFeaturedLink() {
-  feature.href = landingAuthenticated ? "/ogren?data=" + encodeURIComponent(previewId) : "/dene";
+function showClip() {
+  if (!backdrop || !clips.length) return;
+  const clip = clips[current % clips.length];
+  backdrop.style.backgroundImage = `url("https://img.youtube.com/vi/${clip.youtubeId}/maxresdefault.jpg")`;
+  if (previewImage) {
+    previewImage.src = `https://img.youtube.com/vi/${clip.youtubeId}/maxresdefault.jpg`;
+    previewImage.alt = `${clip.title} örnek klibi`;
+  }
+  if (previewMeta) previewMeta.textContent = `${clip.level || "B1"} · ${String(clip.title || "ÖRNEK KLİP").toUpperCase()}`;
+  current += 1;
 }
 
-clipGrid.addEventListener("error", event => {
-  if (event.target.matches("img")) event.target.hidden = true;
-}, true);
-
-renderLibrary(defaultClips, previewId);
+if (count) count.textContent = clips.length;
+showClip();
+renderLibrary(clips);
 
 fetch("/api/clips")
   .then((response) => response.ok ? response.json() : null)
   .then((data) => {
     if (data?.clips?.length) {
-      renderLibrary(data.clips, data.trialClipId);
+      clips = data.clips;
+      previewId = data.trialClipId;
+      if (count) count.textContent = clips.length;
+      current = 0;
+      showClip();
+      renderLibrary(clips);
     }
   })
   .catch(() => {});
@@ -79,6 +73,8 @@ const inputName = document.getElementById("authName");
 const inputEmail = document.getElementById("authEmail");
 const inputPassword = document.getElementById("authPassword");
 const inputRemember = document.getElementById("authRemember");
+// Keep session persistence opt-in when using the archived form.
+inputRemember.defaultChecked = false;
 const togglePasswordBtn = document.getElementById("togglePasswordBtn");
 const authSubmitBtn = document.getElementById("authSubmitBtn");
 const authSubmitText = document.getElementById("authSubmitText");
@@ -88,6 +84,7 @@ const authModalSubtitle = document.getElementById("authModalSubtitle");
 const authPromptText = document.getElementById("authPromptText");
 const authSwitchModeBtn = document.getElementById("authSwitchModeBtn");
 const closeAuthModalBtn = document.getElementById("closeAuthModal");
+const landingLoginBtn = document.getElementById("landingLoginBtn");
 const landingGoogleBtn = document.getElementById("landingGoogleBtn");
 
 let authMode = "login"; // "login" | "register"
@@ -113,6 +110,8 @@ function showVerification(email = "") {
   document.getElementById("verificationCode").value = "";
   document.getElementById("verificationCode").focus();
 }
+
+let landingAuthenticated = false;
 
 const billingInputs = document.querySelectorAll('input[name="billingPeriod"]');
 const proPrice = document.getElementById("proPrice");
@@ -193,22 +192,16 @@ async function startCheckout(plan) {
 billingInputs.forEach((input) => input.addEventListener("change", () => updateBillingPeriod(input.value)));
 if (proCheckoutBtn) proCheckoutBtn.addEventListener("click", () => startCheckout(proCheckoutBtn.dataset.plan || "pro_monthly"));
 
-document.querySelectorAll("[data-trial]").forEach(btn => {
-  btn.onclick = () => location.assign(landingAuthenticated ? "/ogren" : "/dene");
-});
-
 function updateLandingAuthButton() {
+  const currentButton = document.getElementById("landingLoginBtn");
+  if (!currentButton) return;
+  currentButton.replaceWith(currentButton.cloneNode(true));
   const button = document.getElementById("landingLoginBtn");
   if (landingAuthenticated) {
     button.innerHTML = 'Öğrenmeye git <span>↗</span>';
-    button.onclick = () => { window.location.href = "/ogren"; };
-    document.querySelectorAll("[data-trial]").forEach(btn => btn.textContent = "Devam et →");
-    document.querySelectorAll(".landing-footer [data-auth-trigger]").forEach(btn => btn.hidden = true);
-    document.querySelector(".trial-info").hidden = true;
-    document.querySelector(".nav-account [data-auth-trigger]").hidden = true;
-    updateFeaturedLink();
+    button.addEventListener("click", () => { window.location.href = "/ogren"; });
   } else {
-    button.onclick = () => location.assign("/dene");
+    button.addEventListener("click", () => openAuthModal("login"));
   }
 }
 
@@ -235,9 +228,7 @@ document.addEventListener("click", event => {
 
 function setAuthFieldError(id, msg) {
   const el = document.getElementById(id);
-  if (!el) return;
-  el.textContent = msg || "";
-  el.closest(".landing-form-group").querySelector("input").setAttribute("aria-invalid", String(Boolean(msg)));
+  if (el) el.textContent = msg || "";
 }
 
 function setAuthSubmitError(msg) {
@@ -258,7 +249,6 @@ function setAuthBusy(busy) {
     ? (authMode === "register" ? "Hesap açılıyor…" : "Giriş yapılıyor…")
     : (authMode === "register" ? "Hesap oluştur" : "Giriş yap");
   
-  tabLogin.disabled = tabRegister.disabled = authSwitchModeBtn.disabled = busy;
   if (authForm) {
     authForm.querySelectorAll("input, button").forEach((el) => {
       if (el !== togglePasswordBtn) el.disabled = busy;
@@ -267,7 +257,6 @@ function setAuthBusy(busy) {
 }
 
 function setAuthMode(mode) {
-  if (mode !== authMode) inputPassword.value = "";
   authMode = mode;
   if (verificationForm) verificationForm.hidden = true;
   if (authForm) authForm.hidden = false;
@@ -277,13 +266,6 @@ function setAuthMode(mode) {
   document.getElementById("landingAuthFooter").hidden = false;
   const isRegister = mode === "register";
 
-  inputPassword.autocomplete = isRegister ? "new-password" : "current-password";
-  inputPassword.placeholder = isRegister ? "En az 8 karakter" : "";
-  inputPassword.type = "password";
-  togglePasswordBtn.setAttribute("aria-label", "Şifreyi göster");
-  togglePasswordBtn.setAttribute("aria-pressed", "false");
-  tabLogin.setAttribute("aria-pressed", String(!isRegister));
-  tabRegister.setAttribute("aria-pressed", String(isRegister));
   if (tabLogin) tabLogin.classList.toggle("active", !isRegister);
   if (tabRegister) tabRegister.classList.toggle("active", isRegister);
   if (groupName) groupName.hidden = false;
@@ -293,12 +275,12 @@ function setAuthMode(mode) {
   if (forgotPasswordLink) forgotPasswordLink.hidden = isRegister;
 
   if (authModalTitle) {
-    authModalTitle.textContent = isRegister ? "Hesabını oluştur" : "Tekrar hoş geldin!";
+    authModalTitle.textContent = isRegister ? "Kendi hesabını oluştur." : "Kaldığın yerden devam et.";
   }
   if (authModalSubtitle) {
     authModalSubtitle.textContent = isRegister
-      ? "İlerlemeni kaydet ve çalışma serini başlat."
-      : "Giriş yap ve kaldığın sahneden devam et.";
+      ? "İlerlemeni kaydetmek için ücretsiz hesabını oluştur."
+      : "İlerlemeni ve favori kliplerini kaydetmek için giriş yap.";
   }
   if (afterAuth === "/ogren?trial") {
     authModalTitle.textContent = "İki parçayı tamamladın!";
@@ -321,21 +303,34 @@ function setAuthMode(mode) {
 }
 
 function openAuthModal(mode = "login", destination = "/ogren") {
-  if (landingAuthenticated) {
-    window.location.href = destination;
-    return;
-  }
+  if (landingAuthenticated) return location.assign(destination);
   afterAuth = destination;
   if (!authBackdrop) return;
   if (authForm) authForm.reset();
   setAuthMode(mode);
-  authBackdrop.showModal();
-  authBackdrop.scrollTop = 0;
-  inputName.focus({ preventScroll: true });
+  authBackdrop.querySelector(".landing-auth-content").scrollTop = 0;
+  if (inputPassword) inputPassword.type = "password";
+  if (togglePasswordBtn) {
+    togglePasswordBtn.setAttribute("aria-label", "Şifreyi göster");
+    togglePasswordBtn.setAttribute("aria-pressed", "false");
+  }
+
+  authBackdrop.classList.add("open");
+  authBackdrop.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+
+  window.setTimeout(() => {
+    if (authBackdrop.classList.contains("open") && !authForm.hidden) {
+      inputName?.focus({ preventScroll: true });
+    }
+  }, 100);
 }
 
 function closeAuthModal() {
-  authBackdrop.close();
+  if (!authBackdrop) return;
+  authBackdrop.classList.remove("open");
+  authBackdrop.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
 }
 
 // Sekmeler & Geçişler
@@ -413,9 +408,18 @@ if (authBackdrop) {
     if (e.target === authBackdrop) closeAuthModal();
   });
 }
-// Sayfadaki "Ücretsiz başla" butonları modalı register modunda açsın
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && authBackdrop?.classList.contains("open")) {
+    closeAuthModal();
+  }
+});
+
+// Keep account links separate from the two-part guest trial.
 document.querySelectorAll('[data-auth-trigger="register"]').forEach((btn) => {
-  btn.addEventListener("click", () => openAuthModal("register"));
+  btn.addEventListener("click", () => {
+    if (btn.closest(".landing-footer-links")) return openAuthModal("register");
+    location.assign(landingAuthenticated ? "/ogren" : "/dene");
+  });
 });
 document.querySelectorAll('[data-auth-trigger="login"]').forEach((btn) => {
   btn.addEventListener("click", () => openAuthModal("login"));
@@ -436,7 +440,6 @@ if (authForm) {
     setAuthSubmitError("");
 
     if (!name || !password || password.length < 8 || (authMode === "register" && (!email || !email.includes("@")))) {
-      authForm.querySelector('[aria-invalid="true"]')?.focus();
       return;
     }
 

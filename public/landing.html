@@ -9,8 +9,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/landing.css?v=15" />
+    <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/landing.css?v=10" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
@@ -27,10 +27,7 @@
             <a href="#levels">Seviyeler</a>
             <a href="#fiyatlandirma">Fiyatlandırma</a>
           </div>
-          <div class="nav-account">
-            <button type="button" data-auth-trigger="login">Giriş yap</button>
-            <button class="landing-login" id="landingLoginBtn" type="button">Başla <span>→</span></button>
-          </div>
+          <button class="landing-login" id="landingLoginBtn" type="button">Giriş yap <span>→</span></button>
         </nav>
         <div class="landing-hero-layout">
           <div class="landing-hero-copy">
@@ -38,12 +35,12 @@
             <h1>İngilizceyi <em>izleme listenden</em> öğren.</h1>
             <p class="landing-lead">Kısa sahneleri dinle, duyduğun kelimeleri tamamla ve doğal İngilizceye her gün biraz daha yaklaş.</p>
             <div class="landing-actions">
-              <button class="landing-primary" id="heroStartBtn" type="button" data-trial>Ücretsiz dene <span>→</span></button>
+              <button class="landing-primary" id="heroStartBtn" type="button" data-auth-trigger="register">Ücretsiz dene <span>→</span></button>
               <a class="landing-secondary" href="#how-it-works">Nasıl çalışır? <span>↓</span></a>
             </div>
-            <div class="landing-hero-note trial-info"><span></span> İlk iki parçayı hesap açmadan dene.</div>
+            <div class="landing-hero-note"><span></span> Hesap açmadan önce tüm akışı keşfet.</div>
           </div>
-          <a class="landing-lesson-preview" id="featuredClip" href="/dene" aria-label="Örnek dinleme alıştırmasını aç">
+          <aside class="landing-lesson-preview" aria-label="Örnek dinleme alıştırması">
             <div class="landing-preview-poster"><img id="heroPreviewImage" src="https://img.youtube.com/vi/gO8N3L_aERg/maxresdefault.jpg" alt="Örnek dizi klibi" /></div>
             <div class="landing-preview-panel">
               <div class="landing-preview-top"><span id="heroPreviewMeta">B1 · THE OFFICE</span><span>00:42</span></div>
@@ -51,7 +48,7 @@
               <div class="landing-preview-answers"><span>I</span><span>think</span><span>we're</span><span>going</span><span>to</span><span>need</span><span class="is-blank">?</span><span>more</span><span>time</span></div>
               <div class="landing-preview-progress"><i></i></div>
             </div>
-          </a>
+          </aside>
         </div>
         <div class="landing-hero-footer">
           <span><strong id="heroClipCount">—</strong> klip · A1 — C1 seviyeleri</span>
@@ -85,7 +82,7 @@
           <div class="section-label">03 / SENİN TEMPON</div>
           <h2>Her seviye için<br /><em>gerçek içerik.</em></h2>
           <p>Başlangıçtan ileri seviyeye kadar, zorluk derecesi net olan kliplerle çalış. Bugün küçük bir pratik, yarın daha rahat bir konuşma demek.</p>
-          <button class="landing-primary" type="button" data-trial>Kendi yolculuğuna başla <span>↗</span></button>
+          <button class="landing-primary" type="button" data-auth-trigger="register">Kendi yolculuğuna başla <span>↗</span></button>
         </div>
         <div class="level-orbit" aria-label="Desteklenen seviyeler">
           <span>A1</span><span>A2</span><span>B1</span><span>B2</span><span>C1</span>
@@ -104,7 +101,7 @@
             <p class="pricing-plan-name">ÜCRETSİZ</p><h3>Ritmini bul</h3>
             <p class="pricing-description">Tamamen ücretsiz. Kulaklığını tak, keyfini çıkar.</p>
             <div class="pricing-price"><strong>0₺</strong><span>şimdilik tamamen ücretsiz</span></div>
-            <button type="button" class="pricing-secondary" data-trial>Ücretsiz başla</button>
+            <button type="button" class="pricing-secondary" data-auth-trigger="register">Ücretsiz başla</button>
             <ul><li>Tüm kliplere erişim</li><li>Üç aşamalı ipucu sistemi</li><li>İlerleme, çalışma süresi ve seri takibi</li><li>Kelime tekrarı ve kaydedilenler</li></ul>
           </article>
         </div>
@@ -113,7 +110,7 @@
       <section class="landing-cta">
         <p class="landing-kicker">KULAĞINI BUGÜN EĞİT</p>
         <h2>Favori sahnen,<br /><em>yeni başlangıcın.</em></h2>
-        <button class="landing-primary" type="button" data-trial>Ücretsiz başla <span>↗</span></button>
+        <button class="landing-primary" type="button" data-auth-trigger="register">Ücretsiz başla <span>↗</span></button>
       </section>
 
       <section class="landing-section faq-section" aria-labelledby="faqTitle">
@@ -132,7 +129,7 @@
           <h2>Bir sonraki sahnenle başla.</h2>
           <p>Ücretsiz hesabını oluştur, seviyene uygun ilk klibi seç.</p>
         </div>
-        <button class="landing-footer-cta-button" type="button" data-trial>Ücretsiz başla <span>→</span></button>
+        <button class="landing-footer-cta-button" type="button" data-auth-trigger="register">Ücretsiz başla <span>→</span></button>
       </div>
       <div class="landing-footer-main">
         <div class="landing-footer-intro">
@@ -169,10 +166,10 @@
     </footer>
 
     <!-- Giriş Yap & Kayıt Ol Modal Penceresi -->
-    <dialog id="landingAuthBackdrop" aria-labelledby="authModalTitle">
-      <div class="landing-auth-card">
+    <div class="landing-auth-backdrop" id="landingAuthBackdrop" aria-hidden="true">
+      <div class="landing-auth-card" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
         <button class="landing-auth-close" id="closeAuthModal" type="button" aria-label="Kapat">×</button>
-
+        
         <div class="landing-auth-content">
           <div class="landing-auth-header">
             <div class="landing-auth-brand"><span class="landing-brand">subscript<span>.</span></span></div>
@@ -181,27 +178,27 @@
           </div>
 
           <div class="landing-auth-tabs">
-            <button type="button" class="landing-auth-tab active" id="tabLogin">Giriş yap</button>
-            <button type="button" class="landing-auth-tab" id="tabRegister">Kayıt ol</button>
+            <button type="button" class="landing-auth-tab active" id="tabLogin">Giriş Yap</button>
+            <button type="button" class="landing-auth-tab" id="tabRegister">Kayıt Ol</button>
           </div>
 
           <form id="landingAuthForm" novalidate>
             <div class="landing-form-group" id="groupName">
               <label for="authName">Kullanıcı adı</label>
-              <input id="authName" type="text" autocomplete="username" aria-describedby="nameError" />
+              <input id="authName" type="text" autocomplete="username" />
               <p class="landing-field-error" id="nameError" role="alert"></p>
             </div>
 
             <div class="landing-form-group" id="groupEmail" hidden>
               <label for="authEmail">E-posta</label>
-              <input id="authEmail" type="email" autocomplete="email" aria-describedby="emailError" />
+              <input id="authEmail" type="email" autocomplete="email" />
               <p class="landing-field-error" id="emailError" role="alert"></p>
             </div>
 
             <div class="landing-form-group" id="groupPassword">
               <label for="authPassword">Şifre</label>
               <div class="landing-password-field">
-                <input id="authPassword" type="password" autocomplete="current-password" aria-describedby="passwordError" />
+                <input id="authPassword" type="password" autocomplete="current-password" />
                 <button type="button" class="landing-password-toggle" id="togglePasswordBtn" aria-label="Şifreyi göster" aria-pressed="false">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
                 </button>
@@ -211,7 +208,7 @@
 
             <div class="landing-form-row" id="groupRemember">
               <label class="landing-checkbox-label">
-                <input type="checkbox" id="authRemember" />
+                <input type="checkbox" id="authRemember" checked />
                 <span>Beni hatırla</span>
               </label>
               <a class="landing-forgot-link" id="forgotPasswordLink" href="/reset-password">Şifremi unuttum</a>
@@ -244,10 +241,10 @@
           </div>
         </div>
       </div>
-    </dialog>
+    </div>
 
     <div class="landing-toast-region" id="landingToastRegion" aria-live="polite" aria-atomic="true" hidden></div>
-    <script src="/landing.js?v=10"></script>
+    <script src="/landing.js?v=6"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>
