@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/landing.css?v=10" />
+    <link rel="stylesheet" href="/landing.css?v=16" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
@@ -27,7 +27,7 @@
             <a href="#levels">Seviyeler</a>
             <a href="#fiyatlandirma">Fiyatlandırma</a>
           </div>
-          <button class="landing-login" id="landingLoginBtn" type="button">Giriş yap <span>→</span></button>
+          <button class="landing-login" id="landingLoginBtn" type="button">Başla <span>→</span></button>
         </nav>
         <div class="landing-hero-layout">
           <div class="landing-hero-copy">
@@ -71,22 +71,79 @@
 
       <section class="landing-section library-section" id="library">
         <div class="section-heading">
-          <div><div class="section-label">02 / KLİP KİTAPLIĞI</div><h2>Bu kez sıradaki bölümün aynı zamanda dersin.</h2></div>
+          <div>
+            <div class="section-label">02 / KLİP KİTAPLIĞI</div>
+            <h2>Bir sahne <em>seç.</em></h2>
+          </div>
           <a href="/ogren">Kütüphaneyi gör <span>→</span></a>
         </div>
-        <div class="landing-showcase" id="landingClipGrid"></div>
+        <div class="film-reel" role="region" aria-label="Klip seçimi">
+          <div id="landingClipGrid"></div>
+        </div>
+        <div class="reel-controls">
+          <button type="button" id="clipPrev" aria-controls="landingClipGrid" aria-label="Önceki klip">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+          </button>
+          <div class="reel-position" aria-live="polite" aria-atomic="true">
+            <span id="clipNumber"></span>
+            <div class="reel-track" aria-hidden="true"></div>
+            <span id="clipTotal"></span>
+          </div>
+          <button type="button" id="clipNext" aria-controls="landingClipGrid" aria-label="Sonraki klip">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+          </button>
+        </div>
       </section>
 
       <section class="landing-section levels-section" id="levels">
-        <div class="levels-copy">
-          <div class="section-label">03 / SENİN TEMPON</div>
-          <h2>Her seviye için<br /><em>gerçek içerik.</em></h2>
-          <p>Başlangıçtan ileri seviyeye kadar, zorluk derecesi net olan kliplerle çalış. Bugün küçük bir pratik, yarın daha rahat bir konuşma demek.</p>
-          <button class="landing-primary" type="button" data-auth-trigger="register">Kendi yolculuğuna başla <span>↗</span></button>
-        </div>
-        <div class="level-orbit" aria-label="Desteklenen seviyeler">
-          <span>A1</span><span>A2</span><span>B1</span><span>B2</span><span>C1</span>
-          <div>Dinle.<br /><strong>Yakalamaya başla.</strong></div>
+        <div class="listening-studio">
+          <div class="levels-copy">
+            <div class="section-label">03 / SENİN TEMPON</div>
+            <h2>Aynı hikâye,<br><em>beş seviye.</em></h2>
+            <p>Treni kaçırdığını İngilizce nasıl anlatırsın? Bir seviye seç, cümlenin nasıl değiştiğini gör.</p>
+            <div class="level-selector" role="group" aria-label="Örnek cümle seviyesi">
+              <button type="button" aria-pressed="false">A1</button>
+              <button type="button" aria-pressed="false">A2</button>
+              <button type="button" aria-pressed="true">B1</button>
+              <button type="button" aria-pressed="false">B2</button>
+              <button type="button" aria-pressed="false">C1</button>
+            </div>
+            <div id="levelSample" aria-live="polite" aria-atomic="true">
+              <blockquote lang="en" id="levelLine"></blockquote>
+              <span id="levelTranslation"></span>
+            </div>
+            <div class="listening-actions">
+              <button type="button" id="playSample" class="landing-primary">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3v14l12-7z"/><path d="M4 4h12v12H4z"/></svg>
+                <span>Dinle</span>
+              </button>
+              <button type="button" class="start-practice" data-auth-trigger="register">Pratiğe başla <span>↗</span></button>
+            </div>
+          </div>
+          <div class="turntable" aria-hidden="true">
+            <div class="vinyl">
+              <div class="vinyl-grooves"></div>
+              <div class="record-label"><b>subscript.</b><span id="recordLevel">B1</span></div>
+            </div>
+            <svg class="tonearm" viewBox="0 0 120 330">
+              <defs>
+                <linearGradient id="metal"><stop stop-color="#726c63"/><stop offset=".25" stop-color="#fffdf5"/><stop offset=".65" stop-color="#c4bfb1"/><stop offset="1" stop-color="#76756a"/></linearGradient>
+              </defs>
+              <circle cx="84" cy="65" r="34" fill="#1c2924"/><circle cx="84" cy="65" r="26" fill="#3b4841" stroke="#969484" stroke-width="2"/>
+              <g class="arm-pivot">
+                <path d="M84 22V210Q84 228 74 239L35 285" stroke="#28332c" stroke-width="14" fill="none"/>
+                <path d="M84 22V210Q84 228 74 239L35 285" stroke="url(#metal)" stroke-width="11" fill="none"/>
+                <rect x="68" y="3" width="32" height="38" rx="4" fill="url(#metal)"/>
+                <circle cx="84" cy="65" r="15" fill="url(#metal)"/><circle cx="84" cy="65" r="6" fill="#27312a"/>
+                <g transform="translate(44 275) rotate(40)">
+                  <rect x="-12" y="-10" width="24" height="50" rx="4" fill="#202922"/>
+                  <rect x="-10" y="31" width="20" height="9" rx="2" fill="#df5c36"/>
+                  <path stroke="#e9e8d6" stroke-width="2" d="M-6 2H6M-6 8H6M-6 14H6"/>
+                </g>
+              </g>
+            </svg>
+            <div class="power-light"></div>
+          </div>
         </div>
       </section>
 
@@ -244,7 +301,7 @@
     </div>
 
     <div class="landing-toast-region" id="landingToastRegion" aria-live="polite" aria-atomic="true" hidden></div>
-    <script src="/landing.js?v=6"></script>
+    <script src="/landing.js?v=16"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>

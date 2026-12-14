@@ -22,15 +22,79 @@ const escapeHtml = (value) => String(value ?? "")
   .replace(/"/g, "&quot;")
   .replace(/'/g, "&#039;");
 
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const prevClip = document.getElementById("clipPrev");
+const nextClip = document.getElementById("clipNext");
+const reelTrack = document.querySelector(".reel-track");
+let activeClip = -1;
+
+function markClip(index) {
+  if (index === activeClip || !clipGrid.children[index]) return;
+  clipGrid.children[activeClip]?.classList.remove("in-frame");
+  activeClip = index;
+  const card = clipGrid.children[index];
+  card.classList.add("in-frame");
+  document.getElementById("clipNumber").textContent = String(index + 1).padStart(2, "0");
+  reelTrack.style.setProperty("--position", index);
+  const size = clipGrid.children.length;
+  prevClip.disabled = index === 0;
+  nextClip.disabled = index === size - 1;
+}
+
+function centerClip(index, animate = true) {
+  const card = clipGrid.children[index];
+  if (!card) return;
+  const left = card.offsetLeft - (clipGrid.clientWidth - card.offsetWidth) / 2;
+  clipGrid.scrollTo({ left, behavior: animate && !reducedMotion.matches ? "smooth" : "instant" });
+  if (!animate) markClip(index);
+}
+
+prevClip.onclick = () => centerClip(activeClip - 1);
+nextClip.onclick = () => centerClip(activeClip + 1);
+clipGrid.addEventListener("scroll", () => {
+  const [first, second] = clipGrid.children;
+  if (!second) return;
+  const step = second.offsetLeft - first.offsetLeft;
+  if (step) markClip(Math.round(clipGrid.scrollLeft / step));
+}, { passive: true });
+clipGrid.addEventListener("focusin", event => {
+  const card = event.target.closest(".landing-clip");
+  if (card?.matches(":focus-visible")) centerClip(Number(card.dataset.index));
+});
+clipGrid.addEventListener("keydown", event => {
+  if (!["ArrowLeft","ArrowRight"].includes(event.key)) return;
+  event.preventDefault();
+  const index = Number(event.target.dataset.index) + (event.key === "ArrowRight" ? 1 : -1);
+  clipGrid.children[index]?.focus({preventScroll:true});
+});
+new ResizeObserver(() => centerClip(activeClip, false)).observe(clipGrid);
+clipGrid.addEventListener("error", event => {
+  const img = event.target;
+  if (img.tagName !== "IMG") return;
+  if (img.src.endsWith("/maxresdefault.jpg")) img.src = img.src.replace("maxresdefault", "mqdefault");
+  else img.hidden = true;
+}, true);
+
 function renderLibrary(libraryClips) {
-  if (!clipGrid) return;
-  clipGrid.innerHTML = libraryClips.map((clip, index) => `
-    <a class="landing-clip" href="/ogren?data=${encodeURIComponent(clip.id || clip.title.toLowerCase().replaceAll(" ", "-"))}">
-      <span class="landing-clip-index">${String(index + 1).padStart(2, "0")}</span>
-      <img src="https://img.youtube.com/vi/${escapeHtml(clip.youtubeId)}/mqdefault.jpg" alt="${escapeHtml(clip.title)}" loading="lazy" />
-      <div><strong>${escapeHtml(clip.title)}</strong><small>${escapeHtml(clip.level || "B1")} · Dinleme pratiği</small></div>
-    </a>
-  `).join("");
+  clipGrid.innerHTML = libraryClips.map((clip, index) => {
+    const id = clip.id || clip.title.toLowerCase().replaceAll(" ", "-");
+    const seconds = Math.round(clip.durationSeconds);
+    const duration = seconds ? ` · ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}` : "";
+    const parts = clip.groupCount ? ` · ${Number(clip.groupCount)} parça` : "";
+    return `<a class="landing-clip" data-index="${index}" data-clip="${escapeHtml(id)}" href="/ogren?data=${encodeURIComponent(id)}">
+      <img src="https://img.youtube.com/vi/${escapeHtml(clip.youtubeId)}/maxresdefault.jpg" alt="" loading="lazy" draggable="false">
+      ${id === previewId ? '<span class="trial-label">İlk 2 parçayı ücretsiz dene</span>' : ""}
+      <div class="clip-caption">
+        <div><strong>${escapeHtml(clip.title)}</strong><small>${escapeHtml(clip.level || "B1")}${duration}${parts}</small></div>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+      </div>
+    </a>`;
+  }).join("");
+  activeClip = -1;
+  document.getElementById("clipTotal").textContent = String(libraryClips.length).padStart(2, "0");
+  reelTrack.style.setProperty("--count", libraryClips.length);
+  const index = Array.from(clipGrid.children).findIndex(card => card.dataset.clip === previewId);
+  centerClip(Math.max(0, index), false);
 }
 
 function showClip() {
@@ -193,15 +257,13 @@ billingInputs.forEach((input) => input.addEventListener("change", () => updateBi
 if (proCheckoutBtn) proCheckoutBtn.addEventListener("click", () => startCheckout(proCheckoutBtn.dataset.plan || "pro_monthly"));
 
 function updateLandingAuthButton() {
-  const currentButton = document.getElementById("landingLoginBtn");
-  if (!currentButton) return;
-  currentButton.replaceWith(currentButton.cloneNode(true));
-  const button = document.getElementById("landingLoginBtn");
+  const button = landingLoginBtn;
+  clipGrid.classList.toggle("guest", !landingAuthenticated);
   if (landingAuthenticated) {
     button.innerHTML = 'Öğrenmeye git <span>↗</span>';
-    button.addEventListener("click", () => { window.location.href = "/ogren"; });
+    button.onclick = () => location.assign("/ogren");
   } else {
-    button.addEventListener("click", () => openAuthModal("login"));
+    button.onclick = () => location.assign("/dene");
   }
 }
 
@@ -306,6 +368,7 @@ function openAuthModal(mode = "login", destination = "/ogren") {
   if (landingAuthenticated) return location.assign(destination);
   afterAuth = destination;
   if (!authBackdrop) return;
+  stopListening();
   if (authForm) authForm.reset();
   setAuthMode(mode);
   authBackdrop.querySelector(".landing-auth-content").scrollTop = 0;
@@ -558,6 +621,122 @@ async function setupLandingGoogleButton() {
   }
 }
 setupLandingGoogleButton();
+
+// Five original variations on one situation. Audio starts only on explicit play.
+const samples = {
+  A1: ["I missed my train.", "Trenimi kaçırdım."],
+  A2: ["I missed the train because I was late.", "Geç kaldığım için treni kaçırdım."],
+  B1: ["By the time I got to the station, the train had already left.", "İstasyona vardığımda tren çoktan kalkmıştı."],
+  B2: ["If I’d left home a little earlier, I would have caught the train.", "Evden biraz daha erken çıksaydım trene yetişirdim."],
+  C1: ["Had it not been for a last-minute change of platform, I’d have made it.", "Son anda peron değişmeseydi trene yetişirdim."]
+};
+const studio = document.querySelector(".listening-studio");
+const levels = studio.querySelectorAll(".level-selector button");
+const playSample = document.getElementById("playSample");
+const voice = window.speechSynthesis;
+let sampleLevel = "B1";
+let utterance;
+let speechTimer;
+const sampleLine = document.getElementById("levelLine");
+const sampleButtonLabel = playSample.querySelector("span");
+let englishVoice;
+
+function updateVoice() {
+  const voices = voice?.getVoices().filter(v => /^en(-|_|$)/i.test(v.lang)) || [];
+  englishVoice = voices.find(v => v.lang === "en-US") || voices[0];
+  if (!studio.classList.contains("listening")) {
+    sampleButtonLabel.textContent = englishVoice ? "Dinle" : "Takip et";
+  }
+}
+voice?.addEventListener("voiceschanged", updateVoice);
+updateVoice();
+
+function finishListening() {
+  clearTimeout(speechTimer);
+  utterance = null;
+  studio.classList.remove("listening");
+  sampleLine.querySelector(".current-word")?.classList.remove("current-word");
+  updateVoice();
+}
+
+function stopListening() {
+  if (!studio.classList.contains("listening")) return;
+  const speaking = Boolean(utterance);
+  finishListening();
+  if (speaking) voice.cancel();
+}
+
+function chooseSample(level) {
+  stopListening();
+  sampleLevel = level;
+  levels.forEach(btn => btn.setAttribute("aria-pressed", btn.textContent === level));
+  const [line, translation] = samples[level];
+  sampleLine.replaceChildren();
+  for (const word of line.split(" ")) {
+    const span = document.createElement("span");
+    span.textContent = word;
+    if (sampleLine.childElementCount) sampleLine.append(" ");
+    sampleLine.append(span);
+  }
+  document.getElementById("levelTranslation").textContent = translation;
+  document.getElementById("recordLevel").textContent = level;
+}
+
+levels.forEach(btn => btn.onclick = () => {
+  if (btn.textContent === sampleLevel) return;
+  chooseSample(btn.textContent);
+  if (!reducedMotion.matches) {
+    document.getElementById("levelSample").animate(
+      [{ opacity:0, transform:"translateY(7px)" }, { opacity:1, transform:"none" }], { duration:320, easing:"ease-out" }
+    );
+    studio.querySelector(".record-label").animate(
+      [{ transform:"rotate(-90deg)" }, { transform:"rotate(0)" }], { duration:500, easing:"ease-out" }
+    );
+  }
+});
+chooseSample(sampleLevel);
+
+// Browsers without an English voice can still play the sentence word by word.
+function followText() {
+  clearTimeout(speechTimer);
+  utterance = null;
+  let index = 0;
+  function advance() {
+    const word = sampleLine.children[index++];
+    sampleLine.querySelector(".current-word")?.classList.remove("current-word");
+    if (!word) return finishListening();
+    word.classList.add("current-word");
+    speechTimer = setTimeout(advance, 290 + word.textContent.length * 40);
+  }
+  advance();
+}
+
+playSample.onclick = () => {
+  if (studio.classList.contains("listening")) return stopListening();
+  sampleButtonLabel.textContent = "Durdur";
+  studio.classList.add("listening");
+  if (!englishVoice || !window.SpeechSynthesisUtterance) return followText();
+  const speech = new SpeechSynthesisUtterance(samples[sampleLevel][0]);
+  speech.voice = englishVoice;
+  speech.lang = englishVoice.lang;
+  speech.rate = 0.9;
+  speech.onend = () => { if (utterance === speech) finishListening(); };
+  speech.onerror = () => { if (utterance === speech) followText(); };
+  utterance = speech;
+  speechTimer = setTimeout(stopListening, 15000);
+  voice.speak(speech);
+};
+window.addEventListener("pagehide", stopListening);
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopListening(); });
+
+const reveals = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    entry.target.classList.add("entered");
+    reveals.unobserve(entry.target);
+  }
+});
+document.querySelectorAll(".steps-grid, .film-reel, .turntable").forEach(el => reveals.observe(el));
 
 const params = new URLSearchParams(window.location.search);
 if (params.has("register") || params.has("login")) {
