@@ -8,10 +8,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/style.css?v=8" />
+    <link rel="stylesheet" href="/style.css?v=9" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="stylesheet" href="/admin.css?v=1" />
   </head>
   <body>
     <div class="app-loader" id="appLoader" role="status" aria-live="polite" aria-busy="true">
@@ -355,7 +356,7 @@
     </section>
     <main class="app-shell">
       <aside class="side-nav" id="sideNav">
-        <a class="side-brand" href="/">subscript</a>
+        <a class="side-brand" href="/"><img src="/subscript-logo.png" alt="" width="36" height="36" />subscript</a>
         <nav class="side-nav-links" aria-label="Ana menü">
           <button class="side-nav-item active" type="button" data-section="learn">
             <svg class="side-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ec9752" d="M4 10v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V10l-8-7z"/><path fill="none" stroke="#db5141" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M2 11 12 2l10 9"/><path fill="#fff9eb" d="M10 10v8l6-4z"/></svg>
@@ -396,12 +397,10 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
           <span>Klip Seç</span>
         </button>
-        <div class="progress-wrap">
-          <div class="progress-copy">
-            <span>İLERLEME</span>
-            <span id="stepCount">— / —</span>
-          </div>
-          <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="progress-wrap" id="lessonProgress">
+          <span id="stepCount"></span>
+          <div id="lessonSteps" role="progressbar" aria-label="Tamamlanan parçalar"></div>
+          <span id="progressPercent"></span>
         </div>
         <div class="header-profile-wrap">
           <label class="theme-switch" for="themeToggle" title="Temayı değiştir">
@@ -555,7 +554,7 @@
         </div>
       </section>
 
-      <section class="admin-view" id="adminView" hidden aria-label="Admin paneli"></section>
+      <section class="admin-view admin-workspace" id="adminView" hidden aria-label="Admin paneli"></section>
 
 <!-- Ana 2 Sütunlu Grid: Sol (Video + Egzersiz), Sağ (Klip Akışı) -->
       <div class="main-layout" id="mainLayout">
@@ -736,7 +735,7 @@
       <canvas id="confettiCanvas"></canvas>
       </div>
     </main>
-    <script src="/app.js?v=7"></script>
+    <script src="/app.js?v=8"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>

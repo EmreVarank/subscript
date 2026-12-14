@@ -25,3 +25,15 @@ h1 { margin: 0; font: 500 clamp(36px, 6vw, 58px)/1.05 "Fraunces", Georgia, serif
 .legal-footer nav { display: flex; gap: 18px; }
 .legal-footer a { color: inherit; }
 @media (max-width: 600px) { .legal-top { padding: 20px 18px; }.legal-wrap { margin: 16px auto 44px; }.legal-content { padding: 22px 18px; border-radius: 8px; }.legal-footer { padding-inline: 18px; } }
+
+.legal-brand { display: inline-flex; align-items: center; }
+.legal-brand::before { content: ""; width: 34px; height: 34px; border-radius: 10px; background: url("/subscript-logo.png") center / cover; margin-right: 8px; }
+.legal-content { border-radius: 20px; box-shadow: 0 8px 24px #17211d09; overflow-wrap: anywhere; }
+.legal-content h2 { letter-spacing: -.03em; }
+.legal-content a { color: #356451; }
+.legal-home { border-radius: 12px; border: 1px solid var(--legal-line); padding: 8px 12px; }
+@media (max-width: 480px) {
+  .legal-top { padding: 16px; gap: 8px; }
+  .legal-home { font-size: 12px; padding: 8px; }
+  .legal-brand { font-size: 20px; }
+}

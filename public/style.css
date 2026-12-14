@@ -91,7 +91,7 @@ button { cursor: pointer; }
   text-decoration: none;
   margin: 0 0 26px 4px;
 }
-.side-brand span { color: var(--green); }
+.side-brand img { display: none; }
 .side-nav-links {
   display: flex;
   flex-direction: column;
@@ -177,7 +177,7 @@ button { cursor: pointer; }
 }
 .brand span { color: var(--orange); }
 
-.session-label, .eyebrow, .segment-number, .hint-count, .panel-title, .progress-copy, .streak-label, .stat-lbl, .shortcut-pill {
+.session-label, .eyebrow, .segment-number, .hint-count, .panel-title, .streak-label, .stat-lbl, .shortcut-pill {
   font: 600 11px "Sofia Sans", sans-serif;
   letter-spacing: .8px;
 }
@@ -246,36 +246,6 @@ button { cursor: pointer; }
 .streak-label {
   color: var(--orange);
   font-size: 10px;
-}
-
-/* Progress Wrap */
-.progress-wrap {
-  width: auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.progress-copy {
-  display: flex;
-  justify-content: space-between;
-  color: var(--muted);
-  margin-bottom: 6px;
-  font-size: 10px;
-}
-.progress-track {
-  height: 5px;
-  background: var(--bg-surface);
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-}
-.progress-fill {
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, var(--orange), var(--orange-light));
-  border-radius: 10px;
-  transition: width .4s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 0 12px var(--orange-glow);
 }
 
 .exit {
@@ -684,9 +654,6 @@ body.dark-theme .profile-card {
   border-radius: 9px;
   background: rgba(20, 28, 40, .72);
 }
-.app-header .progress-copy { margin-bottom: 5px; font-size: 9px; }
-.app-header .progress-copy span:first-child { color: var(--muted); }
-.app-header .progress-copy span:last-child { color: #d7e2ee; }
 
 /* Learning Hero */
 .learn-hero {
@@ -959,12 +926,16 @@ body.dark-theme .profile-card {
 .video-stage {
   width: 100%;
   aspect-ratio: 16 / 9;
-  max-height: 490px;
   background: #000;
   position: relative;
   overflow: hidden;
 }
 .video-stage #youtubePlayer, .video-stage iframe {
+  position: absolute;
+  inset: 0;
+  display: block;
+  max-width: none;
+  max-height: none;
   width: 100%;
   height: 100%;
   border: 0;
@@ -1933,7 +1904,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .app-shell { grid-template-columns: 60px minmax(0, 1fr); gap: 18px; width: calc(100% - 28px); }
   .side-nav { padding-right: 8px; min-height: 0; z-index: 30; }
   .side-brand { font-size: 0; margin: 0 auto 18px; }
-  .side-brand::before { content: "s"; font: 900 28px "Sofia Sans", sans-serif; }
+  .side-brand img { display: block; border-radius: 11px; }
   .side-nav-footer { display: none; }
   .side-nav-icon { display: block; }
   .side-nav-item { justify-content: center; height: 48px; padding: 0; }
@@ -1985,18 +1956,6 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .side-nav-links { flex-direction: row; justify-content: space-around; }
   body:has(#agentation-root) .side-nav-links { padding-right: 44px; }
   .side-nav-item { width: 54px; }
-  .app-header .progress-wrap {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: 10px;
-    padding: 0;
-    background: transparent;
-    border: 0;
-    box-shadow: none;
-  }
-  .app-header .progress-copy { margin: 0; gap: 8px; }
-  .app-header .progress-track { width: 100%; }
   .practice-column .answer-card { padding-block: 9px; }
   .practice-column .video-controls { height: 54px; }
   .side-nav-item:is(:hover, :focus-visible) .button_top { opacity: 0; }
@@ -4093,7 +4052,6 @@ body {
 }
 .app-header .library-trigger-btn:hover,
 .header-profile-button:hover { border-color: #cbd5e1; background: var(--app-soft); }
-.app-header .progress-copy span:last-child { color: var(--app-text); }
 
 /* Öğren: içerik odaklı iki sütunlu çalışma alanı */
 .lesson-head { margin: 32px 0 16px; }
@@ -4268,7 +4226,7 @@ body.dark-theme .profile-tip-card { background: rgba(232, 93, 63, .1); }
 .cinematic-step-item:nth-child(2) { justify-content: flex-end; text-align: right; }
 .cinematic-primary-btn:disabled { opacity: .5; cursor: not-allowed; }
 
-#stepCount { color: var(--ink); font-size: 12px; }
+
 
 
 /* Keep the 16:9 player and a short exercise visible together. */
@@ -4337,9 +4295,128 @@ body.dark-theme .profile-tip-card { background: rgba(232, 93, 63, .1); }
   .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header .header-context { display: none; }
   .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header .library-trigger-btn,
   .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header .header-profile-wrap { grid-row: 1; }
-  .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header .progress-wrap { grid-row: 2; }
+
   .app-shell:has(.side-nav-item.active[data-section="learn"]) { gap: 8px; padding-top: 6px; }
   .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header { padding-block: 6px; }
   .practice-column { gap: 8px; }
   .main-layout { grid-template-columns: minmax(0, 1fr); padding-top: 6px; }
 }
+
+/* Lesson progress and account header */
+.app-header #lessonProgress:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  box-shadow: none;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink);
+}
+#lessonSteps { flex: 1; display: flex; gap: 3px; min-width: 0; overflow: hidden; border-radius: 6px; }
+#lessonSteps span { flex: 1; height: 7px; background: var(--line); border-radius: 5px; }
+#lessonSteps .done { background: var(--green); }
+#lessonSteps .current { background: var(--orange); }
+#lessonSteps:has(:nth-child(17)) { gap: 1px; }
+#progressPercent { color: var(--green); font-size: 12px; }
+.app-header:has(#lessonProgress[hidden]) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-block: 14px;
+  gap: 8px;
+}
+.app-header:has(#lessonProgress[hidden]) .header-profile-wrap { grid-area: 1 / 2; }
+@media (max-width: 980px) {
+  .app-header #lessonProgress:not([hidden]) {
+    padding: 5px 0;
+    background: none;
+    border: 0;
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+  .app-header:has(#lessonProgress[hidden]) .app-breadcrumbs { display: none; }
+}
+
+@media (max-width: 760px) {
+  .app-header #lessonProgress:not([hidden]) { grid-row: 2; }
+}
+
+/* Account pages */
+:is(.settings-view, .profile-view, .admin-view) {
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: clamp(16px, 2vw, 28px) 0;
+}
+:is(.settings-main, .profile-main-column, .profile-side-column, .profile-identity > div) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(.profile-hero-card, .profile-section-card, .settings-card, .settings-nav-card) {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 4px 14px rgb(36 52 39 / 5%);
+}
+.profile-view .profile-identity {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--green) 13%, transparent), transparent);
+}
+.profile-view .profile-stat-card {
+  background: color-mix(in srgb, var(--green) 7%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--green) 18%, transparent);
+  border-radius: 14px;
+}
+.profile-view .profile-resume-card {
+  background: linear-gradient(125deg,#172b24,#376654);
+  color: white;
+}
+.profile-view .profile-resume-card :is(h2, p, .eyebrow) { color: #f5faf6; }
+.profile-view .profile-resume-card .profile-action-button { background: #f2f6ee; color: #234437; }
+.profile-view .weekly-goal-card { background: var(--bg-surface); }
+.settings-view .settings-heading { margin-bottom: 18px; }
+.settings-view .settings-nav-card { padding: 10px; }
+.settings-view .settings-nav-title { margin: 7px 12px 9px; color: var(--muted); font-size: 12px; }
+.settings-view .settings-nav-card a { padding: 12px; font-size: 14px; }
+.settings-view .settings-nav-card a.active,
+.settings-view .settings-plan-badge {
+  color: var(--green);
+  background: color-mix(in srgb,var(--green) 14%,var(--bg-surface));
+  font-weight: 800;
+}
+.settings-view .settings-plan-badge { padding: 6px 12px; border-radius: 99px; }
+.settings-view .settings-form { gap: 12px; }
+.settings-view .settings-form input { border-radius: 10px; min-width: 0; }
+.settings-view :is(.settings-secondary-button,.settings-danger-button) {
+  padding: 10px 14px;
+  margin: 6px 4px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--bg-surface);
+}
+.settings-view .settings-danger-button { color: var(--red); }
+.settings-view :is(.settings-secondary-button,.settings-danger-button):hover { background: var(--bg-card); border-color: currentColor; }
+.settings-view .settings-primary-button { background: #356451; color: white; border-radius: 10px; }
+.settings-view :is(.settings-back-link,.settings-card-icon) { color: var(--green); }
+@media (max-width: 900px) {
+  .profile-view-grid, .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .settings-sidebar { display: contents; }
+  .settings-nav-card:first-child { order: -1; }
+  .settings-view .settings-nav-card { display: flex; gap: 4px; padding: 5px; border-radius: 14px; }
+  .settings-nav-title { display: none; }
+  .settings-view .settings-nav-card a { flex: 1; text-align: center; padding: 11px 4px; }
+  .settings-view .settings-card { padding: 18px; }
+  .settings-heading .settings-back-link { display: none; }
+  .settings-view .settings-form input { width: 100%; font-size: 16px; }
+}
+
+.library-card .clip-card-item { border-radius: 15px; }
+.library-card .clip-card-item.is-current {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px color-mix(in srgb,var(--green) 18%,transparent);
+}
+.library-card :is(select, input) { border-radius: 10px; }
+.library-card :is(select, input):focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }

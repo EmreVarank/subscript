@@ -154,6 +154,22 @@ function buildGroupMarkup(group) {
 }
 
 // ─── Render ───────────────────────────────────────────────────────────────────
+function updateLessonProgress() {
+  const total = groups.length;
+  const done = completedGroups.size;
+  $("stepCount").textContent = `Parça ${current + 1} / ${total}`;
+  $("progressPercent").textContent = `%${Math.round(done * 100 / total)}`;
+  const track = $("lessonSteps");
+  track.setAttribute("aria-valuemax", total);
+  track.setAttribute("aria-valuenow", done);
+  track.replaceChildren(...groups.map((_, index) => {
+    const step = document.createElement("span");
+    if (completedGroups.has(index)) step.className = "done";
+    else if (index === current) step.className = "current";
+    return step;
+  }));
+}
+
 function render() {
   const group = groups[current];
   if (currentDataFile) {
@@ -164,12 +180,7 @@ function render() {
   activeHintState = isCompleted ? null : hintStateForPart();
   isCurrentPartFirstTry = !isCompleted && !activeHintState?.used;
 
-  // Header / Progress
-  $("stepCount").textContent = `${current + 1} / ${groups.length}`;
-  if ($("progressPercent")) {
-    $("progressPercent").textContent = `%${Math.round((completedGroups.size / groups.length) * 100)} TAMAMLANDI`;
-  }
-  $("progressFill").style.width = `${(completedGroups.size / groups.length) * 100}%`;
+  updateLessonProgress();
 
   // Segment meta
   $("segmentNumber").textContent = `PARÇA ${String(current + 1).padStart(2, "0")}`;
@@ -620,6 +631,7 @@ function checkAnswer() {
 
   if (allCorrect) {
     completedGroups.add(current);
+    updateLessonProgress();
     updateHintButtonLabel();
     furthestGroup = Math.min(groups.length - 1, Math.max(furthestGroup, current + 1));
 
@@ -1508,6 +1520,7 @@ function showSection(section, updateUrl = true) {
   document.querySelector(".lesson-head").hidden = !isLearn;
   document.querySelector(".main-layout").hidden = !isLearn;
   $("libraryTriggerBtn").hidden = !isLearn;
+  $("lessonProgress").hidden = !isLearn;
   const headerTitle = document.querySelector(".header-context strong");
   if (headerTitle) headerTitle.textContent = isProfile ? "Profil" : isAdmin ? "Admin" : isSettings ? "Ayarlar" : "Öğren";
   updateAppBreadcrumbs(section);
@@ -1787,10 +1800,7 @@ function setupNavigation() {
 
     const plan = (authUser?.plan || "free").toUpperCase();
     const badge = $("settingsPlanBadge");
-    if (badge) {
-      badge.textContent = "ÜCRETSİZ";
-      badge.style.background = plan === "PRO" ? "#10b981" : "#6366f1";
-    }
+    if (badge) badge.textContent = "ÜCRETSİZ";
     const upBtn = $("upgradePlanBtn");
     if (upBtn) {
       upBtn.textContent = plan === "PRO" ? "Aboneliğiniz Aktif (Pro)" : "Pro Plana Yükselt (Stripe)";
@@ -2642,6 +2652,8 @@ async function renderCinematicCatalog(userLevel) {
 function initYouTube(videoId) {
   const createPlayer = () => {
     player = new YT.Player("youtubePlayer", {
+      width: "100%",
+      height: "100%",
       videoId,
       playerVars: {
         playsinline: 1,
@@ -2657,6 +2669,12 @@ function initYouTube(videoId) {
       events: {
         onReady: () => {
           playerReady = true;
+          // Sync the embedded player after rotation or a return from another tab.
+          const observer = new ResizeObserver(([entry]) => {
+            const { width, height } = entry.contentRect;
+            if (width && height) player.setSize(Math.round(width), Math.round(height));
+          });
+          observer.observe($("videoStage"));
           disableSubtitles();
           if (sectionForPath(window.location.pathname) === "learn") {
             play();
