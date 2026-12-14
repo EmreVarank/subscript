@@ -19,29 +19,10 @@ const escapeHtml = (value) => String(value ?? "")
   .replace(/'/g, "&#039;");
 
 const feature = document.getElementById("featuredClip");
-const featureImage = document.getElementById("featureImage");
-const previousClips = document.getElementById("previousClips");
-const nextClips = document.getElementById("nextClips");
+const featureImage = document.getElementById("heroPreviewImage");
+const backdrop = document.getElementById("landingBackdrop");
 const clipSlug = clip => clip.id || clip.title.toLowerCase().replaceAll(" ", "-");
 let previewId = "the-office";
-
-function updateClipNavigation() {
-  const max = clipGrid.scrollWidth - clipGrid.clientWidth;
-  previousClips.disabled = clipGrid.scrollLeft <= 1;
-  nextClips.disabled = clipGrid.scrollLeft >= max - 1;
-}
-
-function slideClips(direction) {
-  const cards = clipGrid.children;
-  if (cards.length < 2) return;
-  const stride = cards[1].offsetLeft - cards[0].offsetLeft;
-  const visible = Math.max(1, Math.round(clipGrid.clientWidth / stride));
-  clipGrid.scrollBy({ left: direction * visible * stride });
-}
-previousClips.onclick = () => slideClips(-1);
-nextClips.onclick = () => slideClips(1);
-clipGrid.addEventListener("scroll", updateClipNavigation);
-new ResizeObserver(updateClipNavigation).observe(clipGrid);
 
 function renderLibrary(libraryClips, trialId) {
   const trial = libraryClips.find(c => clipSlug(c) === trialId) || libraryClips[0];
@@ -50,112 +31,32 @@ function renderLibrary(libraryClips, trialId) {
   featureImage.onerror = () => {
     if (featureImage.src.endsWith("/maxresdefault.jpg")) {
       featureImage.src = featureImage.src.replace("/maxresdefault.jpg", "/mqdefault.jpg");
+      backdrop.style.backgroundImage = `url("${featureImage.src}")`;
     } else {
       featureImage.hidden = true;
     }
   };
   featureImage.src = `https://img.youtube.com/vi/${trial.youtubeId}/maxresdefault.jpg`;
-  document.getElementById("featureTitle").textContent = trial.title;
-  feature.dataset.level = trial.level || "B1";
+  backdrop.style.backgroundImage = `url("${featureImage.src}")`;
+  document.getElementById("heroPreviewMeta").textContent = `${trial.level || "B1"} · ${trial.title.toUpperCase()}`;
   updateFeaturedLink();
-
-  // Put the featured scene last so it doesn't repeat in the first row.
-  const ordered = [...libraryClips.filter(c => c !== trial), trial];
-  clipGrid.innerHTML = ordered.map(clip => {
-    const slug = clipSlug(clip);
-    const seconds = Math.round(clip.durationSeconds);
-    const duration = seconds ? `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}` : "";
-    return `
-      <a class="landing-clip" href="/ogren?data=${encodeURIComponent(slug)}">
-        <div class="cover">
-          <span aria-hidden="true">${escapeHtml(clip.title.slice(0,1))}</span>
-          <img src="https://img.youtube.com/vi/${escapeHtml(clip.youtubeId)}/mqdefault.jpg" alt="" loading="lazy">
-          ${duration ? `<time>${duration}</time>` : ""}
-        </div>
-        <div class="clip-name"><strong>${escapeHtml(clip.title)}</strong><small>${escapeHtml(clip.level || "B1")}</small></div>
-      </a>
-    `;
-  }).join("");
-  count.textContent = libraryClips.length + " klip";
-  updateClipNavigation();
+  count.textContent = libraryClips.length;
+  clipGrid.innerHTML = libraryClips.map((clip, index) => `
+    <a class="landing-clip" href="/ogren?data=${encodeURIComponent(clipSlug(clip))}">
+      <span class="landing-clip-index">${String(index + 1).padStart(2, "0")}</span>
+      <img src="https://img.youtube.com/vi/${escapeHtml(clip.youtubeId)}/mqdefault.jpg" alt="${escapeHtml(clip.title)}" loading="lazy" />
+      <div><strong>${escapeHtml(clip.title)}</strong><small>${escapeHtml(clip.level || "B1")} · Dinleme pratiği</small></div>
+    </a>
+  `).join("");
 }
 
 function updateFeaturedLink() {
   feature.href = landingAuthenticated ? "/ogren?data=" + encodeURIComponent(previewId) : "/dene";
-  document.getElementById("featureMeta").textContent =
-    feature.dataset.level + (landingAuthenticated ? " · Klibi aç" : " · Denemeyi başlat");
 }
 
 clipGrid.addEventListener("error", event => {
   if (event.target.matches("img")) event.target.hidden = true;
 }, true);
-
-const menu = document.getElementById("menuToggle");
-function toggleMenu(open) {
-  menu.setAttribute("aria-expanded", String(open));
-  document.getElementById("siteMenu").classList.toggle("expanded", open);
-}
-menu.onclick = () => toggleMenu(menu.getAttribute("aria-expanded") !== "true");
-document.addEventListener("click", event => {
-  if (!menu.contains(event.target)) toggleMenu(false);
-});
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
-    toggleMenu(false);
-    menu.focus();
-  }
-});
-
-// A single accessible field supports typing, paste and mobile keyboards.
-const sample = document.getElementById("sample");
-const answer = document.getElementById("answer");
-const letters = sample.querySelectorAll(".letters span");
-const result = document.getElementById("result");
-const listen = document.getElementById("listen");
-const word = "train";
-let revealed = 0;
-function drawAnswer() {
-  const cleaned = answer.value.toLowerCase().replace(/[^a-z]/g, "");
-  if (answer.value !== cleaned) answer.value = cleaned;
-  letters.forEach((letter, i) => {
-    letter.textContent = answer.value[i] || "";
-    letter.classList.toggle("next", i === answer.value.length);
-  });
-  sample.classList.remove("correct");
-  result.textContent = "";
-}
-answer.oninput = drawAnswer;
-drawAnswer();
-document.getElementById("hint").onclick = () => {
-  revealed = Math.min(revealed + 1, word.length);
-  answer.value = word.slice(0, revealed) + answer.value.slice(revealed);
-  drawAnswer();
-  answer.focus();
-};
-sample.onsubmit = event => {
-  event.preventDefault();
-  const correct = answer.value === word;
-  sample.classList.toggle("correct", correct);
-  result.textContent = correct ? "Doğru! “The train is coming.” — Tren geliyor." :
-    answer.value.length < word.length ? "Beş harfi de tamamla." : "Tekrar dinle veya ipucu al.";
-  if (!correct) {
-    answer.focus();
-    answer.select();
-  }
-};
-listen.onclick = () => {
-  const fallback = () => { result.textContent = "Ses kullanılamıyor. Türkçe ipucu — Tren geliyor."; };
-  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return fallback();
-  const speech = new SpeechSynthesisUtterance("The train is coming.");
-  speech.lang = "en-US";
-  speech.rate = 0.85;
-  listen.disabled = true;
-  const reset = () => { listen.disabled = false; };
-  const timeout = setTimeout(() => { reset(); fallback(); }, 6000);
-  speech.onend = () => { clearTimeout(timeout); reset(); };
-  speech.onerror = () => { clearTimeout(timeout); reset(); fallback(); };
-  speechSynthesis.speak(speech);
-};
 
 renderLibrary(defaultClips, previewId);
 
