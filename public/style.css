@@ -1165,6 +1165,8 @@ body.dark-theme .profile-card {
 
 /* ─── Harf Harf Tile Input Kutuları ─── */
 .word-tiles-group {
+  max-width: 100%;
+  flex-wrap: wrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -4232,12 +4234,7 @@ body.dark-theme .profile-tip-card { background: rgba(232, 93, 63, .1); }
 .cinematic-primary-btn:disabled { opacity: .5; cursor: not-allowed; }
 
 #stepCount { color: var(--ink); font-size: 12px; }
-.word-letter-hint { display: block; font-size: 12px; font-weight: 700; }
-.word-letter-hint[hidden] { display: none; }
 
-.word-answer-input { width: clamp(90px, 12ch, 180px); min-width: 90px; padding: 6px 10px; text-align: left; }
-body.dark-theme .word-answer-input { color: #f7f3eb; background: #263931; }
-@media (prefers-reduced-motion: reduce) { .word-answer-input { transition: none; } }
 
 /* Keep the 16:9 player and a short exercise visible together. */
 .main-layout {
@@ -4273,6 +4270,12 @@ body.dark-theme .word-answer-input { color: #f7f3eb; background: #263931; }
 .feedback:empty { display: none; }
 .action-buttons-group button { min-height: 42px; justify-content: center; }
 
+@container (max-width: 680px) {
+  .word-tiles-group { gap: 3px; padding-inline: 0; }
+  .tile-char-input { width: 25px; height: 38px; font-size: 18px; }
+  .fill-sentence { font-size: 19px; }
+}
+
 @container (max-width: 510px) {
   .shortcuts-legend { display: none; }
   .action-buttons-group {
@@ -4287,7 +4290,8 @@ body.dark-theme .word-answer-input { color: #f7f3eb; background: #263931; }
   .listen-button .audio-wave { display: none; }
   .practice-column .answer-card { padding: 14px; }
   .fill-sentence { font-size: 19px; }
-  .word-answer-input { width: 9ch; height: 42px; }
+  .word-tiles-group { gap: 3px; padding-inline: 0; }
+  .tile-char-input { width: clamp(21px, 6cqi, 28px); height: 36px; font-size: 17px; }
   .practice-column h1 { flex-basis: 100%; font-size: 20px; }
 }
 @container (max-width: 340px) {
@@ -4299,5 +4303,8 @@ body.dark-theme .word-answer-input { color: #f7f3eb; background: #263931; }
   .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header .library-trigger-btn,
   .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header .header-profile-wrap { grid-row: 1; }
   .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header .progress-wrap { grid-row: 2; }
-  .main-layout { grid-template-columns: minmax(0, 1fr); padding-top: 10px; }
+  .app-shell:has(.side-nav-item.active[data-section="learn"]) { gap: 8px; padding-top: 6px; }
+  .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header { padding-block: 6px; }
+  .practice-column { gap: 8px; }
+  .main-layout { grid-template-columns: minmax(0, 1fr); padding-top: 6px; }
 }

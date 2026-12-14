@@ -97,13 +97,32 @@ const ICONS = {
 // ─── Markup Builders (Harf Harf Tile Kutuları) ────────────────────────────────
 
 /**
- * Boşluk olan kelime için bir cevap alanı üretir.
+ * Boşluk olan kelime için her harfe bir kutu üretir.
  */
 function buildWordTilesMarkup(cleanWord, groupIndex, wordIndex) {
+  const chars = cleanWord.split("");
+  const tilesHtml = chars
+    .map(
+      (ch, charIndex) => `<input
+        type="text"
+        class="tile-char-input"
+        maxlength="1"
+        aria-label="Eksik kelime, ${chars.length} harf, ${charIndex + 1}. harf"
+        autocapitalize="none"
+        data-group="${groupIndex}"
+        data-word="${wordIndex}"
+        data-char-index="${charIndex}"
+        data-expected="${escapeHtml(ch.toLowerCase())}"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+      />`
+    )
+    .join("");
+
   return `<span class="word-tiles-group" data-word="${escapeHtml(cleanWord)}" data-group="${groupIndex}" data-word-idx="${wordIndex}">
     <span class="hint-meaning-bubble" id="bubble_${groupIndex}_${wordIndex}" style="display:none;"></span>
-    <span class="word-letter-hint" id="letter_hint_${groupIndex}_${wordIndex}" hidden></span>
-    <input type="text" class="tile-char-input word-answer-input" aria-describedby="letter_hint_${groupIndex}_${wordIndex}" data-char-index="0" data-expected="${escapeHtml(cleanWord.toLowerCase())}" aria-label="Eksik kelime, ${cleanWord.length} harf" placeholder="${cleanWord.length} harf" autocomplete="off" spellcheck="false" />
+    ${tilesHtml}
   </span>`;
 }
 
@@ -285,19 +304,58 @@ function renderSidebar() {
 function setupTileEvents() {
   const tiles = [...document.querySelectorAll(".tile-char-input")];
 
-  tiles.forEach((tile) => {
-    const word = tile.closest(".word-tiles-group");
-    const selectHintWord = () => { selectedHintWord = word; };
-    tile.addEventListener("focus", selectHintWord);
-    tile.addEventListener("pointerdown", selectHintWord);
+  tiles.forEach((tile, index) => {
+    const wordGroup = tile.closest(".word-tiles-group");
+    tile.addEventListener("pointerdown", () => { selectedHintWord = wordGroup; });
+    // Harf yazıldığında otomatik sonrakine geç
     tile.addEventListener("input", () => {
-      selectHintWord();
+      selectedHintWord = wordGroup;
+      wordGroup.classList.remove("is-correct", "is-wrong");
+      const val = tile.value.trim();
+      if (!val) tile.value = "";
       tile.classList.remove("is-correct", "is-wrong");
-      word.classList.remove("is-correct", "is-wrong");
+      if (val.length > 0) {
+        tile.value = val[val.length - 1].toLowerCase();
+        // Bir sonraki kutuya geç
+        const next = tiles.slice(index + 1).find((candidate) => !candidate.readOnly);
+        if (next) {
+          next.focus();
+          next.select();
+        } else {
+          // Son kutuysa kontrol butonunu hedefle
+          $("checkButton").focus();
+        }
+      }
     });
-    tile.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") { event.preventDefault(); checkAnswer(); }
+
+    // Backspace & Sol/Sağ ok tuşlarıyla rahat gezinme
+    tile.addEventListener("keydown", (e) => {
+      if (e.key === "Backspace") {
+        selectedHintWord = wordGroup;
+        if ((tile.readOnly || !tile.value) && index > 0) {
+          const previous = tiles.slice(0, index).reverse().find((candidate) => !candidate.readOnly);
+          if (previous) {
+            e.preventDefault();
+            previous.focus();
+            previous.value = "";
+            selectedHintWord = previous.closest(".word-tiles-group");
+          }
+        }
+      } else if (e.key === "ArrowLeft" && index > 0) {
+        e.preventDefault();
+        tiles[index - 1].focus();
+        selectedHintWord = tiles[index - 1].closest(".word-tiles-group");
+      } else if (e.key === "ArrowRight" && index < tiles.length - 1) {
+        e.preventDefault();
+        tiles[index + 1].focus();
+        selectedHintWord = tiles[index + 1].closest(".word-tiles-group");
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        checkAnswer();
+      }
     });
+
+    tile.addEventListener("focus", () => { selectedHintWord = wordGroup; tile.select(); });
   });
 }
 
@@ -407,20 +465,22 @@ function hintStateForPart() {
 
 const hintWordKey = (word) => `${word.dataset.group}:${word.dataset.wordIdx}`;
 const hintWords = () => [...$("fillSentence").querySelectorAll(".word-tiles-group")];
-function revealableLetters(word, state) {
-  const input = word.querySelector(".word-answer-input");
-  if (normalize(input.value) === normalize(input.dataset.expected)) return [];
-  const indices = state.letters.get(hintWordKey(word));
-  return Array.from(input.dataset.expected).flatMap((letter, index) => indices?.has(index) ? [] : [index]);
+function revealableLetters(word) {
+  return [...word.querySelectorAll(".tile-char-input")].flatMap((tile, index) =>
+    tile.readOnly || tile.value.toLowerCase() === tile.dataset.expected ? [] : [index]
+  );
 }
 
 function showLetterHints(word, indices) {
   if (!indices?.size) return;
-  const input = word.querySelector(".word-answer-input");
-  const hint = word.querySelector(".word-letter-hint");
-  const letters = Array.from(input.dataset.expected, (letter, index) => indices.has(index) ? letter : "_");
-  hint.textContent = letters.join(" ");
-  hint.hidden = false;
+  const tiles = word.querySelectorAll(".tile-char-input");
+  for (const index of indices) {
+    const tile = tiles[index];
+    tile.value = tile.dataset.expected;
+    tile.readOnly = true;
+    tile.classList.remove("is-wrong");
+    tile.classList.add("is-hinted");
+  }
 }
 
 function showPartMeaning() {
@@ -453,8 +513,8 @@ function giveHint() {
   const wantsMeaning = state.used === HINT_LIMIT - 1;
   const availableWords = hintWords();
   const manualTarget = availableWords.includes(selectedHintWord) ? selectedHintWord : null;
-  const fallbackTarget = availableWords.find((word) => revealableLetters(word, state).length) ?? (wantsMeaning ? availableWords[0] : null);
-  const target = manualTarget && (wantsMeaning || revealableLetters(manualTarget, state).length)
+  const fallbackTarget = availableWords.find((word) => revealableLetters(word).length) ?? (wantsMeaning ? availableWords[0] : null);
+  const target = manualTarget && (wantsMeaning || revealableLetters(manualTarget).length)
     ? manualTarget : fallbackTarget;
   if (!target) return false;
 
@@ -494,7 +554,7 @@ function giveHint() {
   } else {
     isCurrentPartFirstTry = false;
     state.used++;
-    const candidates = revealableLetters(target, state);
+    const candidates = revealableLetters(target);
     const index = candidates[Math.floor(Math.random() * candidates.length)];
     if (!state.letters.has(key)) state.letters.set(key, new Set());
     const indices = state.letters.get(key);
