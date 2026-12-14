@@ -9,83 +9,108 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/landing.css?v=13" />
-  <!-- Google Identity Services -->
+    <link rel="stylesheet" href="/landing.css?v=14" />
+    <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
   <body>
     <header class="landing-nav">
-    <a class="landing-brand" href="/">subscript<span>.</span></a>
-    <nav aria-label="Ana menü" id="siteMenu">
-      <a href="#how-it-works">Nasıl çalışır?</a>
-      <a href="#library">Klipler</a>
-      <a href="#levels">Seviyeler</a>
-      <a href="#fiyatlandirma">Fiyatlandırma</a>
-    </nav>
-    <button id="landingLoginBtn">Başla</button>
-    <button id="menuToggle" aria-label="Menü" aria-controls="siteMenu" aria-expanded="false">
-      <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
-    </button>
-  </header>
-  <main>
-    <section class="landing-hero">
-      <div class="hero-copy">
-        <div class="kicker"><i></i> Film ve dizilerle İngilizce</div>
-        <h1>Sevdiğin sahnelerle <em>İngilizce öğren.</em></h1>
-        <p>Kısa klipleri dinle, eksik kelimeleri harf harf tamamla. Zorlandığın sahnelere dönüp tekrar dene.</p>
-        <div class="actions">
-          <button class="primary" id="heroStartBtn" data-trial>Ücretsiz başla <span>→</span></button>
-          <button data-auth-trigger="login">Giriş yap</button>
-        </div>
-        <small class="trial-info">İlk iki parçayı hesap açmadan dene.</small>
+      <a class="landing-brand" href="/">subscript<span>.</span></a>
+      <nav aria-label="Ana menü" id="siteMenu">
+        <a href="#how-it-works">Nasıl çalışır?</a>
+        <a href="#library">Klipler</a>
+        <a href="#levels">Seviyeler</a>
+        <a href="#fiyatlandirma">Fiyatlandırma</a>
+      </nav>
+      <div class="nav-account">
+        <button data-auth-trigger="login">Giriş yap</button>
+        <button id="landingLoginBtn">Başla</button>
       </div>
-      <form id="sample" aria-label="Örnek dinleme alıştırması">
-        <div class="scene">
-          <span>Örnek alıştırma</span>
-          <button type="button" id="listen" aria-label="Cümleyi dinle">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4Q6 1 9 3L21 11Q23 12 21 14L9 22Q6 23 6 20Z"/></svg>
-          </button>
-        </div>
-        <div class="sample-copy">
-          <div class="sentence">The <label class="letters">
-            <input id="answer" aria-label="Eksik kelime, beş harf" maxlength="5" autocomplete="off" autocapitalize="none" spellcheck="false" />
-            <span></span><span></span><span></span><span></span><span></span>
-          </label> is coming.</div>
-          <div class="sample-actions">
-            <button type="button" id="hint"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><path d="M9 17v-1c0-3-4-3-4-8a7 7 0 0 1 14 0c0 5-4 5-4 8v1zM10 21h4"/></svg>İpucu</button>
-            <button id="check">Kontrol et</button>
+      <button id="menuToggle" aria-label="Menü" aria-controls="siteMenu" aria-expanded="false">
+        <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+      </button>
+    </header>
+    <main>
+      <section class="landing-hero">
+        <div class="hero-copy">
+          <p class="kicker">İngilizce dinleme pratiği</p>
+          <h1>İngilizceyi<br><em>sahnelerle</em> öğren.</h1>
+          <p class="intro">Sevdiğin film ve dizilerden kısa sahneler dinle. Eksik kelimeleri harf harf tamamla, zorlandığın replikleri tekrar et.</p>
+          <div class="actions">
+            <button class="primary" id="heroStartBtn" data-trial>Ücretsiz başla <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+            <a href="#how-it-works">Nasıl çalışır?</a>
           </div>
-          <p id="result" role="status"></p>
+          <small class="trial-info">İlk iki parça için hesap gerekmez.</small>
         </div>
-      </form>
-    </section>
-    <section id="how-it-works">
-      <h2>Üç adımda dinleme pratiği</h2>
-      <div class="steps">
-        <article><img src="/admin-art.svg" alt=""><h3>Bir sahne seç</h3><p>Seviyene uygun bir film veya dizi klibi aç.</p></article>
-        <article><img src="/settings-sound.svg" alt=""><h3>Dinle ve tamamla</h3><p>Eksik kelimeyi yaz. Takılırsan ipucu al veya sahneyi tekrar dinle.</p></article>
-        <article><svg viewBox="0 0 72 72" aria-hidden="true"><rect x="14" y="12" width="44" height="53" rx="9" fill="#9a82de" transform="rotate(12 36 36)"/><rect x="10" y="8" width="44" height="53" rx="9" fill="#cabbff" transform="rotate(-9 36 36)"/><path d="m21 34 9 8 13-18" fill="none" stroke="#523996" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path fill="#ffa834" d="m59 4 3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></svg><h3>Tekrar et</h3><p>Kaçırdığın kelimeleri profilinden bul ve aynı sahnede yeniden dene.</p></article>
+        <a class="feature" href="/dene" id="featuredClip">
+          <img id="featureImage" src="https://img.youtube.com/vi/gO8N3L_aERg/maxresdefault.jpg" alt="" fetchpriority="high">
+          <div class="feature-caption">
+            <span class="play"><svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z"/></svg></span>
+            <div>
+              <strong id="featureTitle">The Office</strong>
+              <span id="featureMeta">B1 · Denemeyi başlat</span>
+            </div>
+            <svg class="wave" viewBox="0 0 108 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+              <path d="M3 14v4m6-9v14m6-17v20m6-14v8m6-16v24m6-19v14m6-11v8m6-6v4m6-10v16m6-21v26m6-20v14m6-12v10m6-7v4m6-8v12m6-16v20m6-16v12m6-9v6m6-4v2"/>
+            </svg>
+          </div>
+        </a>
+      </section>
+      <section id="library" aria-labelledby="libraryTitle">
+        <div class="section-title">
+          <h2 id="libraryTitle">Klip kitaplığı</h2>
+          <span id="heroClipCount"></span>
+          <div class="library-nav">
+            <button id="previousClips" aria-label="Önceki klipler" aria-controls="landingClipGrid" disabled><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <button id="nextClips" aria-label="Sonraki klipler" aria-controls="landingClipGrid"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+          </div>
+        </div>
+        <div id="landingClipGrid"></div>
+      </section>
+      <section id="how-it-works">
+        <div>
+          <h2>Nasıl çalışır?</h2>
+          <ol class="steps">
+            <li><h3>Bir sahne seç</h3><p>Kliplerin seviyesine ve süresine bakarak başla.</p></li>
+            <li><h3>Dinle ve tamamla</h3><p>Duyduğun kelimeyi yaz. Gerekirse sahneyi yeniden dinle veya ipucu al.</p></li>
+            <li><h3>Tekrar et</h3><p>Kaçırdığın kelimeleri profilinden bul ve aynı sahnede tekrar dene.</p></li>
+          </ol>
+        </div>
+        <form id="sample" aria-label="Örnek dinleme alıştırması">
+          <div class="scene">
+            <button type="button" id="listen" aria-label="Cümleyi dinle">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4Q6 1 9 3L21 11Q23 12 21 14L9 22Q6 23 6 20Z"/></svg>
+            </button>
+            <div><strong>Cümleyi dinle</strong><p>Eksik kelimeyi yaz.</p></div>
+          </div>
+          <div class="sample-copy">
+            <div class="sentence">The <label class="letters">
+              <input id="answer" aria-label="Eksik kelime, beş harf" maxlength="5" autocomplete="off" autocapitalize="none" spellcheck="false" />
+              <span></span><span></span><span></span><span></span><span></span>
+            </label> is coming.</div>
+            <div class="sample-actions">
+              <button type="button" id="hint"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><path d="M9 17v-1c0-3-4-3-4-8a7 7 0 0 1 14 0c0 5-4 5-4 8v1zM10 21h4"/></svg>İpucu</button>
+              <button id="check">Kontrol et</button>
+            </div>
+            <p id="result" role="status"></p>
+          </div>
+        </form>
+      </section>
+      <div class="plans">
+        <section id="levels">
+          <h2>İngilizce seviyeleri</h2>
+          <p>Klip başlıklarının yanındaki seviye etiketleri, konuşma hızına ve kullanılan kelimelere göre seçim yapmana yardımcı olur.</p>
+          <div class="levels"><b>A1</b><b>A2</b><b>B1</b><b>B2</b><b>C1</b></div>
+        </section>
+        <section id="fiyatlandirma">
+          <h2>Ücretsiz plan <em>0 ₺</em></h2>
+          <ul><li>Tüm kliplere erişim</li><li>Üç aşamalı ipucu ve kelime tekrarı</li><li>Çalışma süresi, ilerleme ve seri takibi</li></ul>
+          <button class="primary" data-trial>Ücretsiz başla →</button>
+        </section>
       </div>
-    </section>
-    <section id="library">
-      <div class="section-title"><h2>Klip kitaplığı</h2><a href="/ogren"><span id="heroClipCount"></span> klibi keşfet →</a></div>
-      <div id="landingClipGrid"></div>
-    </section>
-    <div class="plans">
-      <section id="levels">
-        <h2>Seviyeni seç</h2>
-        <p>A1’den C1’e kadar bir seviye belirle. Kliplerdeki etiketler hangi sahnenin sana uygun olduğunu gösterir.</p>
-        <div class="levels"><b>A1</b><b>A2</b><b>B1</b><b>B2</b><b>C1</b></div>
-      </section>
-      <section id="fiyatlandirma">
-        <h2>Ücretsiz plan <em>0 ₺</em></h2>
-        <ul><li>Tüm kliplere erişim</li><li>Üç aşamalı ipucu ve kelime tekrarı</li><li>Çalışma süresi, ilerleme ve seri takibi</li></ul>
-        <button class="primary" data-trial>Ücretsiz başla →</button>
-      </section>
-    </div>
-    <section class="faq" aria-labelledby="faqTitle">
-      <h2 id="faqTitle">Sık sorulanlar</h2>
-      <div class="landing-faq-list">
+      <section class="faq" aria-labelledby="faqTitle">
+        <h2 id="faqTitle">Sık sorulanlar</h2>
+        <div class="landing-faq-list">
           <details open><summary>subscript hangi seviyeler için uygun?</summary><p>A1 ile C1 arasında seviye seçebilirsin. Her klibin seviyesini kitaplıkta görebilirsin.</p></details>
           <details><summary>Her gün ne kadar çalışmalıyım?</summary><p>Kısa ve düzenli pratik için tasarlandı. Birkaç parça tamamlamak bile iyi bir başlangıçtır.</p></details>
           <details><summary>Takıldığım kelimelere sonra dönebilir miyim?</summary><p>Evet. Yanlış yaptığın kelimeler profilindeki tekrar kuyruğuna eklenir. İlgili parçaya tek tıkla dönebilirsin.</p></details>
@@ -98,7 +123,6 @@
         <div class="landing-footer-intro">
           <a class="landing-brand" href="/">subscript<span>.</span></a>
           <p>Sevdiğin sahnelerle İngilizce dinleme pratiği yap.</p>
-          <span class="landing-footer-note">İngilizceyi gerçekten duy.</span>
         </div>
         <div class="landing-footer-links">
           <div>
@@ -132,7 +156,7 @@
     <dialog id="landingAuthBackdrop" aria-labelledby="authModalTitle">
       <div class="landing-auth-card">
         <button class="landing-auth-close" id="closeAuthModal" type="button" aria-label="Kapat">×</button>
-        
+
         <div class="landing-auth-content">
           <div class="landing-auth-header">
             <div class="landing-auth-brand"><span class="landing-brand">subscript<span>.</span></span></div>
@@ -207,7 +231,7 @@
     </dialog>
 
     <div class="landing-toast-region" id="landingToastRegion" aria-live="polite" aria-atomic="true" hidden></div>
-    <script src="/landing.js?v=8"></script>
+    <script src="/landing.js?v=9"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>
