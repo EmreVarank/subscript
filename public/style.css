@@ -4238,3 +4238,66 @@ body.dark-theme .profile-tip-card { background: rgba(232, 93, 63, .1); }
 .word-answer-input { width: clamp(90px, 12ch, 180px); min-width: 90px; padding: 6px 10px; text-align: left; }
 body.dark-theme .word-answer-input { color: #f7f3eb; background: #263931; }
 @media (prefers-reduced-motion: reduce) { .word-answer-input { transition: none; } }
+
+/* Keep the 16:9 player and a short exercise visible together. */
+.main-layout {
+  width: 100%;
+  max-width: clamp(890px, calc(177.78svh - 442px), 1220px);
+  margin-inline: auto;
+  gap: 18px;
+}
+.practice-column {
+  min-width: 0;
+  gap: 12px;
+  container-type: inline-size;
+}
+.practice-column .title-with-switch { gap: 8px; }
+.practice-column h1 { font-size: 22px; overflow-wrap: anywhere; }
+.video-controls {
+  display: grid;
+  grid-template-columns: 44px 44px minmax(0, 164px) 44px 44px;
+  gap: 8px;
+  height: 60px;
+  padding-inline: 10px;
+}
+.video-controls button {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0;
+  justify-content: center;
+}
+.practice-column .answer-card { min-height: 0; padding: 14px 18px; }
+.fill-sentence { gap: 10px; padding: 12px 0; font-size: 22px; line-height: 1.45; }
+.sentence-row { gap: 8px; }
+.feedback:empty { display: none; }
+.action-buttons-group button { min-height: 42px; justify-content: center; }
+
+@container (max-width: 510px) {
+  .shortcuts-legend { display: none; }
+  .action-buttons-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 8px;
+  }
+  .action-buttons-group button { padding-inline: 5px; }
+  .video-controls { gap: 5px; grid-template-columns: 40px 40px minmax(0, 150px) 40px 40px; }
+  .listen-button { font-size: 12px; gap: 4px; }
+  .listen-button .audio-wave { display: none; }
+  .practice-column .answer-card { padding: 14px; }
+  .fill-sentence { font-size: 19px; }
+  .word-answer-input { width: 9ch; height: 42px; }
+  .practice-column h1 { flex-basis: 100%; font-size: 20px; }
+}
+@container (max-width: 340px) {
+  .listen-button .play-icon-wrap { display: none; }
+  .title-with-switch button { padding-inline: 6px; }
+}
+@media (max-width: 760px) {
+  .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header .header-context { display: none; }
+  .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header .library-trigger-btn,
+  .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header .header-profile-wrap { grid-row: 1; }
+  .app-shell:has(.side-nav-item.active[data-section="learn"]) .app-header .progress-wrap { grid-row: 2; }
+  .main-layout { grid-template-columns: minmax(0, 1fr); padding-top: 10px; }
+}

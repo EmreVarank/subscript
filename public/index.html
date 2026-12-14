@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/style.css?v=5" />
+    <link rel="stylesheet" href="/style.css?v=6" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
@@ -583,9 +583,6 @@
               <button type="button" class="round-button" id="prevPartButton" title="Önceki parça (Shift + ←)" aria-label="Önceki parça">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
               </button>
-              <button type="button" class="round-button" id="nextPartButton" title="Sonraki parça (Shift + →)" aria-label="Sonraki parça">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
-              </button>
               <button type="button" class="round-button" id="backButton" title="Başa sar (R)" aria-label="Başa dön">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
               </button>
@@ -597,6 +594,9 @@
                 <div class="audio-wave" id="audioWave" aria-hidden="true">
                   <span></span><span></span><span></span><span></span>
                 </div>
+              </button>
+              <button type="button" class="round-button" id="nextPartButton" title="Sonraki parça (Shift + →)" aria-label="Sonraki parça">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
               </button>
               <button type="button" class="speed-button" id="speedButton" title="Oynatma hızı">1×</button>
             </div>
