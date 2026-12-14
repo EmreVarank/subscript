@@ -27,30 +27,35 @@ const prevClip = document.getElementById("clipPrev");
 const nextClip = document.getElementById("clipNext");
 const reelTrack = document.querySelector(".reel-track");
 let activeClip = -1;
+let activeFrame = -1;
+let clipCount = 0;
 
-function markClip(index) {
-  if (index === activeClip || !clipGrid.children[index]) return;
-  clipGrid.children[activeClip]?.classList.remove("in-frame");
-  activeClip = index;
-  const card = clipGrid.children[index];
-  card.classList.add("in-frame");
-  document.getElementById("clipNumber").textContent = String(index + 1).padStart(2, "0");
-  reelTrack.style.setProperty("--position", index);
-  const size = clipGrid.children.length;
-  prevClip.disabled = index === 0;
-  nextClip.disabled = index === size - 1;
+function logicalClip(frame) {
+  return (frame - 1 + clipCount) % clipCount;
 }
 
-function centerClip(index, animate = true) {
-  const card = clipGrid.children[index];
+function markClip(frame) {
+  if (frame === activeFrame || !clipGrid.children[frame]) return;
+  clipGrid.children[activeFrame]?.classList.remove("in-frame");
+  activeFrame = frame;
+  activeClip = logicalClip(frame);
+  const card = clipGrid.children[frame];
+  card.classList.add("in-frame");
+  document.getElementById("clipNumber").textContent = String(activeClip + 1).padStart(2, "0");
+  reelTrack.style.setProperty("--position", activeClip);
+  prevClip.disabled = nextClip.disabled = clipCount < 2;
+}
+
+function centerClip(frame, animate = true) {
+  const card = clipGrid.children[frame];
   if (!card) return;
   const left = card.offsetLeft - (clipGrid.clientWidth - card.offsetWidth) / 2;
   clipGrid.scrollTo({ left, behavior: animate && !reducedMotion.matches ? "smooth" : "instant" });
-  if (!animate) markClip(index);
+  if (!animate) markClip(frame);
 }
 
-prevClip.onclick = () => centerClip(activeClip - 1);
-nextClip.onclick = () => centerClip(activeClip + 1);
+prevClip.onclick = () => centerClip(activeFrame - 1);
+nextClip.onclick = () => centerClip(activeFrame + 1);
 function clipStep() {
   const [first, second] = clipGrid.children;
   return second ? second.offsetLeft - first.offsetLeft : 0;
@@ -60,13 +65,21 @@ function clipStep() {
 let snapTimer;
 function restoreSnapWhenIdle() {
   clearTimeout(snapTimer);
-  snapTimer = setTimeout(() => clipGrid.classList.remove("settling"), 120);
+  snapTimer = setTimeout(() => {
+    if (reelDrag) return;
+    if (clipCount > 1 && (activeFrame === 0 || activeFrame === clipCount + 1)) {
+      const frame = activeFrame === 0 ? clipCount : 1;
+      clipGrid.classList.add("settling");
+      centerClip(frame, false);
+    }
+    clipGrid.classList.remove("settling");
+  }, 180);
 }
 
 clipGrid.addEventListener("scroll", () => {
-  if (clipGrid.classList.contains("settling")) restoreSnapWhenIdle();
+  if (!reelDrag) restoreSnapWhenIdle();
   const step = clipStep();
-  if (step) markClip(Math.round(clipGrid.scrollLeft / step));
+  if (step) markClip(Math.max(0, Math.min(clipCount + 1, Math.round(clipGrid.scrollLeft / step))));
 }, { passive: true });
 // Touch and trackpads keep the browser's native scrolling and snap behavior.
 let reelDrag = null;
@@ -75,7 +88,7 @@ clipGrid.addEventListener("pointerdown", event => {
   if (!event.isPrimary) return;
   dragged = false;
   if (event.pointerType !== "mouse" || event.button !== 0 || clipGrid.children.length < 2) return;
-  reelDrag = { id: event.pointerId, x: event.clientX, left: clipGrid.scrollLeft, index: activeClip };
+  reelDrag = { id: event.pointerId, x: event.clientX, left: clipGrid.scrollLeft, frame: activeFrame };
   const target = event.target.closest(".landing-clip") || clipGrid;
   target.setPointerCapture(event.pointerId);
 });
@@ -91,17 +104,17 @@ clipGrid.addEventListener("pointermove", event => {
 });
 clipGrid.addEventListener("lostpointercapture", event => {
   if (event.pointerId !== reelDrag?.id) return;
-  const { left, index } = reelDrag;
+  const { left, frame } = reelDrag;
   reelDrag = null;
   if (!dragged) return;
   const distance = clipGrid.scrollLeft - left;
   const step = clipStep();
-  const nearest = step ? Math.round(clipGrid.scrollLeft / step) : index;
-  const target = nearest === index && Math.abs(distance) >= Math.min(60, step * .18)
-    ? index + Math.sign(distance) : nearest;
+  const nearest = step ? Math.round(clipGrid.scrollLeft / step) : frame;
+  const target = nearest === frame && Math.abs(distance) >= Math.min(60, step * .18)
+    ? frame + Math.sign(distance) : nearest;
   clipGrid.classList.replace("dragging", "settling");
   restoreSnapWhenIdle();
-  centerClip(Math.max(0, Math.min(target, clipGrid.children.length - 1)));
+  centerClip(Math.max(0, Math.min(target, clipCount + 1)));
 });
 clipGrid.addEventListener("click", event => {
   if (!dragged || event.detail === 0) return;
@@ -111,15 +124,16 @@ clipGrid.addEventListener("click", event => {
 
 clipGrid.addEventListener("focusin", event => {
   const card = event.target.closest(".landing-clip");
-  if (card?.matches(":focus-visible")) centerClip(Number(card.dataset.index));
+  if (card?.matches(":focus-visible")) centerClip(Number(card.dataset.frame));
 });
 clipGrid.addEventListener("keydown", event => {
   if (!["ArrowLeft","ArrowRight"].includes(event.key)) return;
   event.preventDefault();
-  const index = Number(event.target.dataset.index) + (event.key === "ArrowRight" ? 1 : -1);
-  clipGrid.children[index]?.focus({preventScroll:true});
+  const frame = activeFrame + (event.key === "ArrowRight" ? 1 : -1);
+  centerClip(frame);
+  clipGrid.children[frame]?.focus({preventScroll:true});
 });
-new ResizeObserver(() => centerClip(activeClip, false)).observe(clipGrid);
+new ResizeObserver(() => centerClip(activeFrame, false)).observe(clipGrid);
 clipGrid.addEventListener("error", event => {
   const img = event.target;
   if (img.tagName !== "IMG") return;
@@ -128,7 +142,8 @@ clipGrid.addEventListener("error", event => {
 }, true);
 
 function renderLibrary(libraryClips) {
-  clipGrid.innerHTML = libraryClips.map((clip, index) => {
+  clipCount = libraryClips.length;
+  const cards = libraryClips.map((clip, index) => {
     const id = clip.id || clip.title.toLowerCase().replaceAll(" ", "-");
     const seconds = Math.round(clip.durationSeconds);
     const duration = seconds ? ` · ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}` : "";
@@ -141,12 +156,20 @@ function renderLibrary(libraryClips) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
       </div>
     </a>`;
-  }).join("");
-  activeClip = -1;
+  });
+  clipGrid.innerHTML = clipCount > 1 ? [cards.at(-1), ...cards, cards[0]].join("") : cards.join("");
+  [...clipGrid.children].forEach((card, frame) => {
+    card.dataset.frame = frame;
+    if (clipCount > 1 && (frame === 0 || frame === clipCount + 1)) {
+      card.setAttribute("aria-hidden", "true");
+      card.tabIndex = -1;
+    }
+  });
+  activeClip = activeFrame = -1;
   document.getElementById("clipTotal").textContent = String(libraryClips.length).padStart(2, "0");
   reelTrack.style.setProperty("--count", libraryClips.length);
-  const index = Array.from(clipGrid.children).findIndex(card => card.dataset.clip === previewId);
-  centerClip(Math.max(0, index), false);
+  const index = libraryClips.findIndex(clip => clip.id === previewId);
+  centerClip(Math.max(0, index) + (clipCount > 1 ? 1 : 0), false);
 }
 
 function showClip() {
