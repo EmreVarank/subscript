@@ -1415,9 +1415,24 @@ function settingsPageForPath(pathname) {
   return ["account", "profile", "courses"].includes(page) ? page : "account";
 }
 
+function updateSettingsIdentity() {
+  $("prefsName").textContent = authUser.displayName || authUser.name;
+  $("prefsEmail").textContent = authUser.email;
+  $("verificationStatus").textContent = authUser.emailVerified ? "✓ E-posta doğrulandı" : "E-posta doğrulanmadı";
+  $("verificationStatus").classList.toggle("verified", authUser.emailVerified);
+  $("resendVerificationBtn").hidden = Boolean(authUser.emailVerified);
+  $("settingsPlanBadge").textContent = authUser.plan === "pro" ? "Pro plan" : "Ücretsiz plan";
+}
+
 function showSettingsPage(page = settingsPageForPath(window.location.pathname)) {
   const normalizedPage = ["account", "profile", "courses"].includes(page) ? page : "account";
+  $("updatePasswordForm").reset();
+  $("settingsPassMsg").textContent = "";
   if (authUser) {
+    updateSettingsIdentity();
+    $("prefsLevel").textContent = authUser.level ? "Seviye " + authUser.level : "Film ve dizilerle pratik";
+    $("studyPrefs").elements.dailyMinutes.value = String(authUser.dailyMinutes || 10);
+    $("studyPrefs").elements.learningGoal.value = authUser.learningGoal || "listening";
     if ($("settingsNameInput")) $("settingsNameInput").value = authUser.name || "";
     if ($("settingsDisplayNameInput")) $("settingsDisplayNameInput").value = authUser.displayName || authUser.name || "";
     if ($("settingsEmailInput")) $("settingsEmailInput").value = authUser.email || "";
@@ -1426,10 +1441,19 @@ function showSettingsPage(page = settingsPageForPath(window.location.pathname)) 
     view.hidden = view.dataset.settingsPage !== normalizedPage;
   });
   document.querySelectorAll("[data-settings-link]").forEach((link) => {
-    link.classList.toggle("active", link.dataset.settingsLink === normalizedPage);
+    const active = link.dataset.settingsLink === normalizedPage;
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
   });
-  const titles = { account: "Hesap", profile: "Profil", courses: "Kurslar" };
-  if ($("settingsPageTitle")) $("settingsPageTitle").textContent = titles[normalizedPage];
+  const pages = {
+    account: ["Hesabım", "Güvenlik ve hesap bilgilerini yönet."],
+    profile: ["Profilim", "Avatarını ve kişisel bilgilerini düzenle."],
+    courses: ["Kurslarım", "Kendi çalışma ritmini belirle."]
+  };
+  const [title, summary] = pages[normalizedPage];
+  $("settingsPageTitle").textContent = title;
+  $("settingsSummary").textContent = summary;
   updateAppBreadcrumbs("settings");
 }
 
@@ -1481,6 +1505,10 @@ function showSection(section, updateUrl = true) {
     else navItem.removeAttribute("aria-current");
   });
   $("profileView").hidden = !isProfile;
+  if (!isSettings) {
+    if ($("dataAction").open) $("dataAction").close();
+    $("updatePasswordForm").reset();
+  }
   $("settingsView").hidden = !isSettings;
   $("adminView").hidden = !isAdmin;
   if ($("learnHero")) $("learnHero").hidden = !isLearn;
@@ -1606,6 +1634,54 @@ function closeProfileMenu() {
   $("headerProfileButton").setAttribute("aria-expanded", "false");
 }
 
+function setupAccountActions() {
+  const dialog = $("dataAction");
+  const form = $("dataForm");
+  const submit = $("confirmData");
+  function open(action) {
+    const deleting = action === "delete";
+    dialog.dataset.action = action;
+    $("dataTitle").textContent = deleting ? "Hesabın silinsin mi?" : "Verilerini dışa aktar";
+    $("dataCopy").textContent = deleting
+      ? "Hesabın ve tüm ilerlemen kalıcı olarak silinecek. Bu işlemi geri alamazsın."
+      : "Hesap ve ilerleme verilerin bir JSON dosyası olarak indirilecek.";
+    submit.textContent = deleting ? "Kalıcı olarak sil" : "İndir";
+    $("dataError").textContent = "";
+    dialog.showModal();
+    form.elements.password.focus();
+  }
+  $("deleteAccountBtn").onclick = () => open("delete");
+  $("exportDataBtn").onclick = () => open("export");
+  $("cancelData").onclick = () => dialog.close();
+  dialog.onclose = () => form.reset();
+  dialog.oncancel = event => { if (submit.disabled) event.preventDefault(); };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = $("cancelData").disabled = true;
+    $("dataError").textContent = "";
+    const body = JSON.stringify({ password: form.elements.password.value });
+    try {
+      if (dialog.dataset.action === "delete") {
+        await apiRequest("/api/profile", { method: "DELETE", body });
+        window.location.replace("/");
+        return;
+      }
+      const data = await apiRequest("/api/profile/export", { method: "POST", body });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      link.download = "subscript-verilerim.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      dialog.close();
+    } catch (error) {
+      $("dataError").textContent = error.message;
+    } finally {
+      submit.disabled = $("cancelData").disabled = false;
+    }
+  };
+}
+
 function setupNavigation() {
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && !$("profileMenu").hidden) {
@@ -1613,13 +1689,6 @@ function setupNavigation() {
       $("headerProfileButton").focus();
     }
   });
-  const settingsView = $("settingsView");
-  const appContent = document.querySelector(".app-content");
-  const appHeader = document.querySelector(".app-header");
-  if (settingsView && appContent && appHeader && settingsView.parentElement !== appContent) {
-    appHeader.after(settingsView);
-  }
-
   updateProfileUI();
   applyTheme(localStorage.getItem("subscript_theme") || "light");
   $("themeToggle")?.addEventListener("change", (event) => {
@@ -1748,7 +1817,7 @@ function setupNavigation() {
       const section = item.dataset.section || item.dataset.profileAction;
       closeProfileMenu();
       if (section === "settings") {
-        openSettingsModal("account");
+        openSettingsPage("account");
       } else if (section === "learn" || section === "profile" || section === "admin") {
         showSection(section);
       }
@@ -1756,31 +1825,12 @@ function setupNavigation() {
   });
   window.addEventListener("popstate", () => showSection(sectionForPath(window.location.pathname), false));
   // ── Ayarlar route yönetimi ────────────────────────────────────────────────
-  const openSettingsModal = (page = "account") => {
+  const openSettingsPage = (page = "account") => {
     if (!authToken) {
       window.location.replace("/");
       return;
     }
     closeProfileMenu();
-    $("settingsNameInput").value = authUser?.name || localStorage.getItem("subscript_name") || "";
-    if ($("settingsDisplayNameInput")) $("settingsDisplayNameInput").value = authUser?.displayName || authUser?.name || "";
-    if ($("settingsEmailInput")) $("settingsEmailInput").value = authUser?.email || "";
-    $("settingsCurrentPass").value = "";
-    $("settingsNewPass").value = "";
-    $("settingsPassMsg").textContent = "";
-
-    const plan = (authUser?.plan || "free").toUpperCase();
-    const badge = $("settingsPlanBadge");
-    if (badge) badge.textContent = "ÜCRETSİZ";
-    const upBtn = $("upgradePlanBtn");
-    if (upBtn) {
-      upBtn.textContent = plan === "PRO" ? "Aboneliğiniz Aktif (Pro)" : "Pro Plana Yükselt (Stripe)";
-      upBtn.disabled = plan === "PRO";
-    }
-    const verification = $("verificationStatus");
-    if (verification) verification.textContent = authUser?.emailVerified ? "E-posta adresin doğrulandı." : "E-posta adresin henüz doğrulanmadı.";
-    if ($("resendVerificationBtn")) $("resendVerificationBtn").hidden = Boolean(authUser?.emailVerified);
-
     const url = new URL(window.location);
     url.pathname = `/settings/${page}`;
     url.search = "";
@@ -1795,7 +1845,7 @@ function setupNavigation() {
       const newName = $("settingsNameInput").value.trim();
       const displayName = $("settingsDisplayNameInput")?.value.trim() || newName;
       const email = $("settingsEmailInput")?.value.trim();
-      if (!newName) return;
+      if (!newName) return showAppNotice("Kullanıcı adı boş bırakılamaz.", "error");
       try {
         const res = await apiRequest("/api/profile/update", {
           method: "POST",
@@ -1810,9 +1860,10 @@ function setupNavigation() {
         localStorage.setItem("subscript_name", newName);
         localStorage.setItem("subscript_avatar_color", authUser.avatarColor);
         updateProfileUI();
-        alert("Adınız başarıyla güncellendi.");
+        updateSettingsIdentity();
+        showAppNotice("Profil bilgilerin kaydedildi.", "success");
       } catch (err) {
-        alert("Hata: " + err.message);
+        showAppNotice(err.message, "error");
       }
     });
   }
@@ -1820,22 +1871,36 @@ function setupNavigation() {
   if ($("resendVerificationBtn")) $("resendVerificationBtn").addEventListener("click", async () => {
     try { await apiRequest("/api/auth/resend-verification", { method: "POST" }); showAppNotice("Doğrulama e-postası gönderildi."); } catch (error) { showAppNotice(error.message); }
   });
-  if ($("exportDataBtn")) $("exportDataBtn").addEventListener("click", async () => {
-    const password = prompt("Verilerini dışa aktarmak için şifreni yaz:");
-    if (!password) return;
-    try {
-      const data = await apiRequest("/api/profile/export", { method: "POST", body: JSON.stringify({ password }) });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-      link.download = "subscript-verilerim.json"; link.click(); URL.revokeObjectURL(link.href);
-    } catch (error) { showAppNotice(error.message); }
-  });
-  if ($("deleteAccountBtn")) $("deleteAccountBtn").addEventListener("click", async () => {
-    const password = prompt("Hesabını kalıcı olarak silmek için şifreni yaz:");
-    if (!password) return;
-    try { await apiRequest("/api/profile", { method: "DELETE", body: JSON.stringify({ password }) }); window.location.href = "/"; } catch (error) { showAppNotice(error.message); }
+  $("goToPassword").addEventListener("click", () => {
+    openSettingsPage("profile");
+    $("settingsCurrentPass").focus();
+    $("updatePasswordForm").scrollIntoView({ block: "center" });
   });
 
+  $("studyPrefs").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector("button");
+    submit.disabled = true;
+    try {
+      const result = await apiRequest("/api/profile/learning-preferences", {
+        method: "POST",
+        body: JSON.stringify({
+          learningGoal: form.elements.learningGoal.value,
+          dailyMinutes: Number(form.elements.dailyMinutes.value)
+        })
+      });
+      authUser = result.user;
+      updateProfileUI();
+      showAppNotice("Çalışma hedefin kaydedildi.", "success");
+    } catch (error) {
+      showAppNotice(error.message, "error");
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  setupAccountActions();
   setupFaceEditor();
 
   // Şifre değiştirme formu
@@ -1857,12 +1922,12 @@ function setupNavigation() {
           method: "POST",
           body: JSON.stringify({ currentPassword, newPassword })
         });
-        msgEl.style.color = "#10b981";
+        msgEl.style.color = "var(--green)";
         msgEl.textContent = res.message || "Şifreniz değiştirildi.";
         $("settingsCurrentPass").value = "";
         $("settingsNewPass").value = "";
       } catch (err) {
-        msgEl.style.color = "#ef4444";
+        msgEl.style.color = "var(--danger)";
         msgEl.textContent = err.message;
       }
     });
@@ -1917,7 +1982,7 @@ function setupNavigation() {
   document.querySelectorAll("[data-settings-link]").forEach((link) => {
     link.addEventListener("click", (event) => {
       event.preventDefault();
-      openSettingsModal(link.dataset.settingsLink);
+      if (!link.classList.contains("active")) openSettingsPage(link.dataset.settingsLink);
     });
   });
   if ($("settingsLogout")) $("settingsLogout").addEventListener("click", () => $("profileLogout").click());

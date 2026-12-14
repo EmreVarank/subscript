@@ -398,6 +398,8 @@ test("REGRESYON: Profil CEFR seviyesi güncelleme", async () => {
   assert.equal(avatarUpdate.status, 200);
   assert.equal(avatarUpdate.data.user.avatarColor, "ocean");
   const savedAvatar = await req("/api/me", { headers: { Authorization: "Bearer " + token } });
+  assert.equal(savedAvatar.data.user.learningGoal, "work");
+  assert.equal(savedAvatar.data.user.dailyMinutes, 15);
   assert.equal(savedAvatar.data.user.avatarSeed, "face1-1021310024");
 
   const invalidAvatar = await req("/api/profile/update", {

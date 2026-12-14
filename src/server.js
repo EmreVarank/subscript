@@ -561,7 +561,8 @@ function currentUser(req) {
   const session = database.prepare(`
     SELECT users.id, users.name, users.email, users.level, users.created_at,
            users.email_verified, users.verified_at, users.plan, users.daily_clips_used, users.last_active_date,
-           users.avatar_color, users.avatar_style, users.avatar_seed, users.display_name
+           users.avatar_color, users.avatar_style, users.avatar_seed, users.display_name,
+           users.learning_goal, users.daily_minutes
     FROM sessions
     JOIN users ON users.id = sessions.user_id
     WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND users.email_verified = 1

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 160" width="450" height="160">
+ <defs>
+  <linearGradient id="light" x2="0" y2="1"><stop stop-color="#9be6c4"/><stop offset="1" stop-color="#4db28b"/></linearGradient>
+  <path id="spark" d="M0-12Q1-1 11 0Q1 1 0 12Q-1 1-11 0Q-1-1 0-12"/>
+ </defs>
+ <path d="M20 84h19m11-9v19m10-40v59m11-47v36m11-62v82m11-63v48m11-34v22m11-13v6m11-20v32m11-25v17m206-16v20m11-32v41m11-63v78m11-61v54m11-35v20m11-31v42m11-29v13m11-8h22" stroke="#79d0b3" stroke-opacity=".4" stroke-width="5" stroke-linecap="round"/>
+ <g transform="rotate(12 255 81)">
+  <path d="M192 99V78a63 63 0 0 1 126 0v21" fill="none" stroke="#163c35" stroke-width="19"/>
+  <path d="M192 94V78a63 63 0 0 1 126 0v16" fill="none" stroke="url(#light)" stroke-width="15"/>
+  <path d="M204 41q20-27 53-27" fill="none" stroke="#d3f9e0" stroke-width="4" stroke-linecap="round"/>
+  <g fill="#efa12d"><rect x="174" y="86" width="37" height="49" rx="18"/><rect x="299" y="86" width="37" height="49" rx="18"/></g>
+  <g fill="#ffcf63"><rect x="174" y="80" width="37" height="49" rx="18"/><rect x="299" y="80" width="37" height="49" rx="18"/></g>
+  <g fill="#ffefbf"><rect x="197" y="72" width="22" height="68" rx="11"/><rect x="291" y="72" width="22" height="68" rx="11"/></g>
+  <g fill="#ee7048"><path d="M249 98V57l32-7v13l-25 6v29Z"/><ellipse cx="244" cy="98" rx="12" ry="9"/></g>
+ </g>
+ <g fill="#ffe59a"><use href="#spark" x="144" y="42"/><use href="#spark" x="353" y="30"/><use href="#spark" x="382" y="131"/></g>
+</svg>

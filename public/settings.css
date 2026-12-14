@@ -1,0 +1,128 @@
+#settingsView {
+  container-type:inline-size;
+  max-width:1120px;
+  --wash:color-mix(in srgb,var(--green) 12%,var(--bg-surface));
+  --danger:#ba3939;
+}
+body.dark-theme #settingsView { --danger:#ff9e95; }
+.prefs-banner {
+  background:radial-gradient(circle at 81% 100%,#ffffff0a 0 132px,transparent 133px),linear-gradient(105deg,#183d34,#2c6857);
+  border-radius:22px;
+  position:relative;
+  isolation:isolate;
+  padding:32px;
+  color:white;
+  min-height:154px;
+  display:grid;
+  align-content:center;
+}
+.prefs-banner::after {
+  content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit;
+  background:url("/settings-sound.svg") right center / auto 100% no-repeat;
+}
+.prefs-banner h1 { margin:0; font-size:clamp(28px,4cqi,38px); line-height:1.1; letter-spacing:-1px; }
+.prefs-banner p { color:#dbeee4; margin:9px 0 0; font-size:16px; max-width:52%; }
+.prefs-tabs { display:flex; gap:6px; margin:18px 0; padding:6px; background:var(--bg-surface); border:1px solid var(--line); border-radius:18px; }
+.prefs-tabs a {
+  flex:1; display:flex; align-items:center; justify-content:center; gap:9px; min-height:46px;
+  text-decoration:none; font-weight:700; font-size:16px; border-radius:12px; color:var(--muted);
+}
+.prefs-tabs a:hover { background:var(--wash); }
+.prefs-tabs a.active { background:#336956; color:white; box-shadow:inset 0 -3px #254e40; }
+.prefs-tabs svg,.prefs-face > svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+.prefs-grid { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr); gap:18px; align-items:start; }
+#settingsView .settings-page,.prefs-side { display:grid; gap:16px; min-width:0; }
+.prefs-card,#dataAction {
+  background:var(--bg-surface); border:1px solid var(--line); box-shadow:0 3px 0 #4129020a;
+  padding:24px; border-radius:19px; min-width:0; color:var(--ink);
+}
+#settingsView h2 { margin:0; font-size:21px; font-weight:800; letter-spacing:-.45px; }
+#settingsView strong { display:block; font-size:16px; }
+#settingsView small,.plan-panel p,#dataAction p { display:block; font-size:14px; color:var(--muted); line-height:1.45; margin:4px 0 0; }
+.prefs-row,.prefs-face,.plan-panel { display:flex; gap:15px; align-items:center; }
+.prefs-row > div,.prefs-face > span:nth-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; }
+.prefs-card > .prefs-row { padding:21px 0; }
+.prefs-card > .prefs-row + .prefs-row { border-top:1px solid var(--line); }
+.prefs-card > .prefs-row:last-child { padding-bottom:0; }
+.prefs-symbol { width:38px; height:38px; flex:none; }
+#settingsView button {
+  color:var(--ink); font-size:14px; font-weight:700; padding:10px 15px; min-height:42px; border-radius:12px;
+  border:1px solid var(--line); background:var(--bg-surface); box-shadow:0 2px 0 var(--line);
+}
+#settingsView button:hover { border-color:var(--green); background:var(--wash); }
+#settingsView button:active { transform:translateY(2px); box-shadow:none; }
+#settingsView button:disabled { opacity:.6; cursor:wait; }
+#settingsView .prefs-save { color:#fff; background:#356955; border-color:#356955; box-shadow:0 3px #234b3c; justify-self:start; }
+#settingsView .prefs-save:hover { background:#285644; }
+#settingsView .danger-row { border-color:color-mix(in srgb,var(--danger) 30%,var(--line)); }
+#settingsView :is(#deleteAccountBtn,#settingsLogout) { color:var(--danger); }
+#settingsView #deleteAccountBtn { border-color:color-mix(in srgb,var(--danger) 38%,transparent); box-shadow:none; }
+#settingsView :is(#deleteAccountBtn,#settingsLogout):hover { background:color-mix(in srgb,var(--danger) 9%,var(--bg-surface)); border-color:var(--danger); }
+#settingsView #verificationStatus.verified { color:var(--green); font-weight:700; }
+.plan-panel { background:var(--wash); border-color:color-mix(in srgb,var(--green) 25%,var(--line)); }
+.plan-panel svg { width:50px; flex:none; transform:rotate(-12deg); }
+.help-panel { display:grid; }
+#settingsView .help-panel h2 { margin-bottom:10px; }
+.help-panel a { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:45px; color:var(--ink); font-weight:600; font-size:15px; text-decoration:none; }
+.help-panel a+a { border-top:1px solid var(--line); }
+.help-panel a span,.help-panel a:hover { color:var(--green); }
+#settingsView .prefs-face { width:100%; background:var(--wash); text-align:left; margin-bottom:21px; box-shadow:none; }
+#settingsView .prefs-face small { color:var(--green); font-weight:700; }
+#settingsView #settingsFace { width:64px; height:64px; }
+.prefs-form,#studyPrefs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+#updatePasswordForm { margin-top:18px; }
+.prefs-form .wide,.prefs-form button { grid-column:1/-1; }
+#settingsView label,#studyPrefs legend { font-size:15px; font-weight:700; }
+#settingsView :is(input:not([type=radio]),select) {
+  display:block; margin-top:7px; width:100%; min-width:0; height:46px; padding:0 12px; border-radius:11px;
+  background:var(--bg-surface); color:var(--ink); border:1px solid var(--line-light); font-size:16px; font-weight:400;
+}
+#settingsView :is(input,select,button,a):focus-visible,.minute-choices label:has(:focus-visible) { outline:3px solid var(--green); outline-offset:2px; }
+#settingsView .prefs-form small { margin-top:-6px; }
+#settingsView p:empty { display:none; }
+#settingsView #settingsPassMsg,#dataAction #dataError { margin:0; color:var(--danger); font-size:14px; }
+#settingsView .english-course { padding-top:0; border-bottom:1px solid var(--line); }
+.prefs-chip { background:var(--wash); color:var(--green); border-radius:20px; font-size:13px; font-weight:800; padding:6px 12px; }
+#studyPrefs { grid-template-columns:minmax(0,1fr); gap:21px; margin-top:20px; }
+#studyPrefs fieldset { margin:0; padding:0; border:none; min-width:0; }
+#studyPrefs legend { padding:0 0 10px; }
+.minute-choices { display:flex; gap:8px; }
+.minute-choices label { flex:1; position:relative; cursor:pointer; border-radius:11px; }
+.minute-choices input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.minute-choices span { display:block; text-align:center; padding:13px 0; border-radius:11px; border:1px solid var(--line); }
+.minute-choices label:hover span { background:var(--wash); }
+.minute-choices input:checked + span { background:var(--wash); color:var(--green); border-color:var(--green); box-shadow:inset 0 0 0 1px var(--green); }
+#dataAction { margin:auto; width:min(420px,92vw); max-height:90dvh; }
+#dataAction::backdrop { background:#10251fc2; backdrop-filter:blur(4px); }
+#dataAction form { display:grid; gap:16px; }
+#dataAction footer { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; }
+#dataAction[data-action=delete] #confirmData { background:#b93737; color:white; border-color:#b93737; }
+body:has(#dataAction[open]) { overflow:hidden; }
+@container (max-width: 825px) {
+  .prefs-grid { grid-template-columns:minmax(0,1fr); gap:14px; }
+  .prefs-banner::after { background-size:47% auto; }
+  .prefs-banner { padding:22px; min-height:126px; }
+  .prefs-side,#settingsView .settings-page { gap:14px; }
+}
+@container (max-width: 540px) {
+  .prefs-card { padding:17px; }
+  .prefs-banner { min-height:115px; padding:18px 16px; border-radius:17px; }
+  .prefs-banner p { max-width:62%; font-size:14px; }
+  .prefs-banner::after { background-size:58% auto; background-position:115% center; }
+  .prefs-tabs { padding:4px; gap:2px; margin:12px 0; border-radius:15px; }
+  .prefs-tabs a { gap:5px; font-size:14px; min-height:43px; }
+  .prefs-tabs svg { width:17px; }
+  .prefs-form { grid-template-columns:minmax(0,1fr); }
+  .prefs-row,.plan-panel { gap:10px; }
+  .prefs-row > button { flex:none; }
+  .prefs-symbol { width:30px; height:30px; }
+  #settingsView button { padding-inline:11px; }
+  #settingsView .prefs-save { width:100%; }
+  .minute-choices { gap:4px; }
+  #studyPrefs .minute-choices label { font-size:13px; }
+  .prefs-row:has(#resendVerificationBtn:not([hidden])) { flex-wrap:wrap; }
+  #resendVerificationBtn { flex-basis:100%; }
+  #settingsView h2 { font-size:19px; }
+  #settingsView small { font-size:13px; }
+  #settingsView .danger-row { display:grid; }
+}
