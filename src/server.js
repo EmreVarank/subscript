@@ -785,9 +785,13 @@ async function api(req, res, url) {
     return send(res, 200, { success: true });
   }
 
-  if (req.method === "GET" && url.pathname === "/api/profile/export") {
+  if (req.method === "POST" && url.pathname === "/api/profile/export") {
     const user = currentUser(req);
     if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    if (!checkRateLimit(`export:${user.id}:${ip}`, 5, 60_000)) return send(res, 429, { error: "Çok fazla deneme. Lütfen bekle." });
+    const password = String((await readBody(req)).password || "");
+    const fullUser = database.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id);
+    if (!fullUser || !validPassword(password, fullUser.password_hash)) return send(res, 400, { error: "Şifre hatalı." });
     const progress = database.prepare("SELECT clip_id, group_index, completed, first_try, attempts, updated_at FROM user_progress WHERE user_id = ? ORDER BY updated_at DESC").all(user.id);
     return send(res, 200, { exportedAt: now(), profile: publicUser(user), progress });
   }
@@ -795,6 +799,7 @@ async function api(req, res, url) {
   if (req.method === "DELETE" && url.pathname === "/api/profile") {
     const user = currentUser(req);
     if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    if (!checkRateLimit(`delete-account:${user.id}:${ip}`, 5, 60_000)) return send(res, 429, { error: "Çok fazla deneme. Lütfen bekle." });
     const password = String((await readBody(req)).password || "");
     const fullUser = database.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id);
     if (!fullUser || !validPassword(password, fullUser.password_hash)) return send(res, 400, { error: "Şifre hatalı." });

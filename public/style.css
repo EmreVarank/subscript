@@ -4,7 +4,7 @@
   --bg-card: #ece7db;
   --bg-card-hover: #e2dacb;
   --ink: #17211d;
-  --muted: #66706b;
+  --muted: #52615a;
   --line: #d7d0c3;
   --line-light: #c5bcad;
   --orange: #df5c36;
@@ -4230,3 +4230,11 @@ body.dark-theme .profile-tip-card { background: rgba(232, 93, 63, .1); }
 .cinematic-step-list { grid-template-columns: repeat(2, 1fr); }
 .cinematic-step-item:nth-child(2) { justify-content: flex-end; text-align: right; }
 .cinematic-primary-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+#stepCount { color: var(--ink); font-size: 12px; }
+.word-letter-hint { display: block; font-size: 12px; font-weight: 700; }
+.word-letter-hint[hidden] { display: none; }
+
+.word-answer-input { width: clamp(90px, 12ch, 180px); min-width: 90px; padding: 6px 10px; text-align: left; }
+body.dark-theme .word-answer-input { color: #f7f3eb; background: #263931; }
+@media (prefers-reduced-motion: reduce) { .word-answer-input { transition: none; } }

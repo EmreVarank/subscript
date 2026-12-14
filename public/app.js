@@ -97,30 +97,13 @@ const ICONS = {
 // ─── Markup Builders (Harf Harf Tile Kutuları) ────────────────────────────────
 
 /**
- * Boşluk olan kelime için harf sayısı kadar küçük bitişik kutucuk üretir.
+ * Boşluk olan kelime için bir cevap alanı üretir.
  */
 function buildWordTilesMarkup(cleanWord, groupIndex, wordIndex) {
-  const chars = cleanWord.split("");
-  const tilesHtml = chars
-    .map(
-      (ch, charIndex) => `<input
-        type="text"
-        class="tile-char-input"
-        maxlength="1"
-        data-group="${groupIndex}"
-        data-word="${wordIndex}"
-        data-char-index="${charIndex}"
-        data-expected="${escapeHtml(ch.toLowerCase())}"
-        autocomplete="off"
-        autocorrect="off"
-        spellcheck="false"
-      />`
-    )
-    .join("");
-
   return `<span class="word-tiles-group" data-word="${escapeHtml(cleanWord)}" data-group="${groupIndex}" data-word-idx="${wordIndex}">
     <span class="hint-meaning-bubble" id="bubble_${groupIndex}_${wordIndex}" style="display:none;"></span>
-    ${tilesHtml}
+    <span class="word-letter-hint" id="letter_hint_${groupIndex}_${wordIndex}" hidden></span>
+    <input type="text" class="tile-char-input word-answer-input" aria-describedby="letter_hint_${groupIndex}_${wordIndex}" data-char-index="0" data-expected="${escapeHtml(cleanWord.toLowerCase())}" aria-label="Eksik kelime, ${cleanWord.length} harf" placeholder="${cleanWord.length} harf" autocomplete="off" spellcheck="false" />
   </span>`;
 }
 
@@ -228,9 +211,30 @@ async function saveStudyItem(itemType, content = "") {
   }
 }
 
-function renderSaveStudyTools() {
+let savedClipState = null;
+let savingClip = false;
+async function renderSaveStudyTools() {
   const clipButton = $("saveClipBtn");
-  if (clipButton) clipButton.hidden = !authToken;
+  if (!clipButton) return;
+  clipButton.hidden = !authToken;
+  if (!authToken || !currentDataFile) return;
+  const clip = currentDataFile;
+  const token = authToken;
+  clipButton.disabled = true;
+  try {
+    const data = await apiRequest("/api/saved-items");
+    if (clip !== currentDataFile || token !== authToken) return;
+    const item = (data.items || []).find((entry) => entry.itemType === "clip" && entry.clipId === clip);
+    savedClipState = { clip, token, id: item?.id ?? null };
+    clipButton.textContent = savedClipState.id ? "Kaydedildi · Kaldır" : "Klibi kaydet";
+    clipButton.setAttribute("aria-pressed", String(Boolean(savedClipState.id)));
+    clipButton.disabled = savingClip;
+  } catch {
+    if (clip !== currentDataFile || token !== authToken) return;
+    savedClipState = null;
+    clipButton.textContent = "Kayıt durumu alınamadı";
+    clipButton.removeAttribute("aria-pressed");
+  }
 }
 
 function renderSidebar() {
@@ -281,56 +285,19 @@ function renderSidebar() {
 function setupTileEvents() {
   const tiles = [...document.querySelectorAll(".tile-char-input")];
 
-  tiles.forEach((tile, index) => {
-    const wordGroup = tile.closest(".word-tiles-group");
-    tile.addEventListener("pointerdown", () => { selectedHintWord = wordGroup; });
-    // Harf yazıldığında otomatik sonrakine geç
+  tiles.forEach((tile) => {
+    const word = tile.closest(".word-tiles-group");
+    const selectHintWord = () => { selectedHintWord = word; };
+    tile.addEventListener("focus", selectHintWord);
+    tile.addEventListener("pointerdown", selectHintWord);
     tile.addEventListener("input", () => {
-      selectedHintWord = wordGroup;
-      const val = tile.value.trim();
+      selectHintWord();
       tile.classList.remove("is-correct", "is-wrong");
-      if (val.length > 0) {
-        tile.value = val[val.length - 1].toLowerCase();
-        // Bir sonraki kutuya geç
-        const next = tiles.slice(index + 1).find((candidate) => !candidate.readOnly);
-        if (next) {
-          next.focus();
-          next.select();
-        } else {
-          // Son kutuysa kontrol butonunu hedefle
-          $("checkButton").focus();
-        }
-      }
+      word.classList.remove("is-correct", "is-wrong");
     });
-
-    // Backspace & Sol/Sağ ok tuşlarıyla rahat gezinme
-    tile.addEventListener("keydown", (e) => {
-      if (e.key === "Backspace") {
-        selectedHintWord = wordGroup;
-        if ((tile.readOnly || !tile.value) && index > 0) {
-          const previous = tiles.slice(0, index).reverse().find((candidate) => !candidate.readOnly);
-          if (previous) {
-            e.preventDefault();
-            previous.focus();
-            previous.value = "";
-            selectedHintWord = previous.closest(".word-tiles-group");
-          }
-        }
-      } else if (e.key === "ArrowLeft" && index > 0) {
-        e.preventDefault();
-        tiles[index - 1].focus();
-        selectedHintWord = tiles[index - 1].closest(".word-tiles-group");
-      } else if (e.key === "ArrowRight" && index < tiles.length - 1) {
-        e.preventDefault();
-        tiles[index + 1].focus();
-        selectedHintWord = tiles[index + 1].closest(".word-tiles-group");
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        checkAnswer();
-      }
+    tile.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); checkAnswer(); }
     });
-
-    tile.addEventListener("focus", () => tile.select());
   });
 }
 
@@ -410,8 +377,7 @@ function play(fromStart = false) {
 
   player.setPlaybackRate(speed);
   player.playVideo();
-  updatePlayUI(true);
-  startLoopMonitor();
+  $("listenButtonText").textContent = "Yükleniyor…";
 }
 
 function togglePlayPause() {
@@ -441,14 +407,20 @@ function hintStateForPart() {
 
 const hintWordKey = (word) => `${word.dataset.group}:${word.dataset.wordIdx}`;
 const hintWords = () => [...$("fillSentence").querySelectorAll(".word-tiles-group")];
-const revealableTiles = (word) => [...word.querySelectorAll(".tile-char-input")]
-  .filter((tile) => !tile.readOnly && tile.value.toLowerCase() !== tile.dataset.expected);
+function revealableLetters(word, state) {
+  const input = word.querySelector(".word-answer-input");
+  if (normalize(input.value) === normalize(input.dataset.expected)) return [];
+  const indices = state.letters.get(hintWordKey(word));
+  return Array.from(input.dataset.expected).flatMap((letter, index) => indices?.has(index) ? [] : [index]);
+}
 
-function applyLetterHint(tile) {
-  tile.value = tile.dataset.expected;
-  tile.readOnly = true;
-  tile.classList.remove("is-wrong");
-  tile.classList.add("is-hinted");
+function showLetterHints(word, indices) {
+  if (!indices?.size) return;
+  const input = word.querySelector(".word-answer-input");
+  const hint = word.querySelector(".word-letter-hint");
+  const letters = Array.from(input.dataset.expected, (letter, index) => indices.has(index) ? letter : "_");
+  hint.textContent = letters.join(" ");
+  hint.hidden = false;
 }
 
 function showPartMeaning() {
@@ -463,12 +435,7 @@ function showPartMeaning() {
 }
 
 function restorePartHints() {
-  hintWords().forEach((word) => {
-    const indices = activeHintState.letters.get(hintWordKey(word));
-    word.querySelectorAll(".tile-char-input").forEach((tile) => {
-      if (indices?.has(tile.dataset.charIndex)) applyLetterHint(tile);
-    });
-  });
+  hintWords().forEach((word) => showLetterHints(word, activeHintState.letters.get(hintWordKey(word))));
   showPartMeaning();
 }
 
@@ -486,8 +453,8 @@ function giveHint() {
   const wantsMeaning = state.used === HINT_LIMIT - 1;
   const availableWords = hintWords();
   const manualTarget = availableWords.includes(selectedHintWord) ? selectedHintWord : null;
-  const fallbackTarget = availableWords.find((word) => revealableTiles(word).length);
-  const target = manualTarget && (wantsMeaning || revealableTiles(manualTarget).length)
+  const fallbackTarget = availableWords.find((word) => revealableLetters(word, state).length) ?? (wantsMeaning ? availableWords[0] : null);
+  const target = manualTarget && (wantsMeaning || revealableLetters(manualTarget, state).length)
     ? manualTarget : fallbackTarget;
   if (!target) return false;
 
@@ -527,17 +494,13 @@ function giveHint() {
   } else {
     isCurrentPartFirstTry = false;
     state.used++;
-    const candidates = revealableTiles(target);
-    const tile = candidates[Math.floor(Math.random() * candidates.length)];
+    const candidates = revealableLetters(target, state);
+    const index = candidates[Math.floor(Math.random() * candidates.length)];
     if (!state.letters.has(key)) state.letters.set(key, new Set());
-    state.letters.get(key).add(tile.dataset.charIndex);
-    applyLetterHint(tile);
-    if (document.activeElement === tile) {
-      const next = revealableTiles(target)[0] ?? availableWords
-        .filter((word) => word !== target).flatMap(revealableTiles)[0];
-      next?.focus();
-    }
-    feedback.textContent = "İpucu: Bir harf yerleştirildi.";
+    const indices = state.letters.get(key);
+    indices.add(index);
+    showLetterHints(target, indices);
+    feedback.textContent = "İpucu: Bir harf gösterildi.";
   }
   updateHintButtonLabel();
   return true;
@@ -553,6 +516,12 @@ function checkAnswer() {
   let allCorrect = true;
   const incompleteWords = [];
   const wrongWords = [];
+
+  if (wordGroups.some((group) => [...group.querySelectorAll(".tile-char-input")].some((input) => !input.value.trim()))) {
+    feedback.className = "feedback partial";
+    feedback.textContent = "Önce boşlukları doldur.";
+    return;
+  }
 
   wordGroups.forEach((groupEl) => {
     const tiles = [...groupEl.querySelectorAll(".tile-char-input")];
@@ -585,7 +554,7 @@ function checkAnswer() {
 
   if (!allFilled) {
     feedback.className = "feedback partial";
-    feedback.textContent = `${incompleteWords.length} kelime eksik. Boş kutuları doldur ve tekrar kontrol et.`;
+    feedback.textContent = "Önce boşlukları doldur.";
     return;
   }
 
@@ -656,7 +625,7 @@ function checkAnswer() {
     isCurrentPartFirstTry = false;
     updateStreakUI();
     feedback.className = "feedback partial";
-    feedback.textContent = `${wrongWords.length} kelimeyi tekrar dene. Yeşil harfler doğru.`;
+    feedback.textContent = "Bazı cevaplar yanlış. İşaretli alanları tekrar dene.";
     if (authToken && currentDataFile && wrongWords.length) {
       apiRequest('/api/review-items', {
         method: 'POST',
@@ -817,11 +786,6 @@ $("listenButton").addEventListener("click", togglePlayPause);
 $("videoOverlay").addEventListener("click", togglePlayPause);
 $("checkButton").addEventListener("click", checkAnswer);
 $("hintButton").addEventListener("click", giveHint);
-$("fillSentence").addEventListener("keydown", (event) => {
-  if (event.key !== "Tab" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey
-      || event.isComposing || event.repeat || !event.target.matches(".tile-char-input")) return;
-  if (giveHint()) event.preventDefault();
-});
 
 $("prevPartButton").addEventListener("click", () => {
   if (current > 0) {
@@ -1375,8 +1339,8 @@ function applyAvatarStyle(initials) {
     const isHeaderAvatar = avatar.id === "headerAvatar" || avatar.id === "menuAvatar";
     const image = document.createElement("img");
     image.className = isHeaderAvatar ? "avatar-image avatar-photo" : "avatar-image";
-    image.src = isHeaderAvatar ? profilePhoto.src : avatarUrl;
-    image.alt = isHeaderAvatar ? profilePhoto.alt : `${avatarSeed} avatarı`;
+    image.src = avatarUrl;
+    image.alt = `${avatarSeed} avatarı`;
     image.addEventListener("error", () => {
       image.remove();
       avatar.textContent = initials;
@@ -1771,6 +1735,7 @@ function setupNavigation() {
     }
     const verification = $("verificationStatus");
     if (verification) verification.textContent = authUser?.emailVerified ? "E-posta adresin doğrulandı." : "E-posta adresin henüz doğrulanmadı.";
+    if ($("resendVerificationBtn")) $("resendVerificationBtn").hidden = Boolean(authUser?.emailVerified);
 
     const url = new URL(window.location);
     url.pathname = `/settings/${page}`;
@@ -1812,8 +1777,10 @@ function setupNavigation() {
     try { await apiRequest("/api/auth/resend-verification", { method: "POST" }); showAppNotice("Doğrulama e-postası gönderildi."); } catch (error) { showAppNotice(error.message); }
   });
   if ($("exportDataBtn")) $("exportDataBtn").addEventListener("click", async () => {
+    const password = prompt("Verilerini dışa aktarmak için şifreni yaz:");
+    if (!password) return;
     try {
-      const data = await apiRequest("/api/profile/export");
+      const data = await apiRequest("/api/profile/export", { method: "POST", body: JSON.stringify({ password }) });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
       link.download = "subscript-verilerim.json"; link.click(); URL.revokeObjectURL(link.href);
@@ -2257,6 +2224,9 @@ async function loadClipData(dataFile, loadSequence) {
 
   render();
   if (player && playerReady) {
+    stopLoopMonitor();
+    updatePlayUI(false);
+    $("listenButtonText").textContent = "Yükleniyor…";
     player.loadVideoById(data.youtubeId);
   } else {
     initYouTube(data.youtubeId);
@@ -2298,7 +2268,25 @@ async function init() {
   // Event listeners for Library
   if ($("libraryTriggerBtn")) $("libraryTriggerBtn").addEventListener("click", openLibraryModal);
   if ($("changeClipLink")) $("changeClipLink").addEventListener("click", openLibraryModal);
-  if ($("saveClipBtn")) $("saveClipBtn").addEventListener("click", () => saveStudyItem("clip"));
+  if ($("saveClipBtn")) $("saveClipBtn").addEventListener("click", async () => {
+    const button = $("saveClipBtn");
+    const state = savedClipState;
+    if (!state || state.clip !== currentDataFile || state.token !== authToken || savingClip) return;
+    savingClip = true;
+    button.disabled = true;
+    try {
+      if (state.id) {
+        await apiRequest(`/api/saved-items/${encodeURIComponent(state.id)}`, { method: "DELETE" });
+        showAppNotice("Klip kayıtlardan kaldırıldı.", "success");
+      } else {
+        await saveStudyItem("clip");
+      }
+    } catch (error) { showAppNotice(error.message || "İşlem tamamlanamadı.", "error"); }
+    finally {
+      savingClip = false;
+      await renderSaveStudyTools();
+    }
+  });
   if ($("closeLibraryBtn")) $("closeLibraryBtn").addEventListener("click", closeLibraryModal);
   if ($("libraryModal")) {
     $("libraryModal").addEventListener("click", (e) => {
@@ -2614,7 +2602,9 @@ function initYouTube(videoId) {
         onApiChange: () => {
           disableSubtitles();
         },
+        onError: () => { stopLoopMonitor(); updatePlayUI(false); $("listenButtonText").textContent = "Tekrar dene"; },
         onStateChange: (event) => {
+          if (event.data === YT.PlayerState.BUFFERING) { updatePlayUI(false); $("listenButtonText").textContent = "Yükleniyor…"; }
           disableSubtitles();
           if (sectionForPath(window.location.pathname) !== "learn" && event.data === YT.PlayerState.PLAYING) {
             try { player.pauseVideo(); } catch (e) {}
