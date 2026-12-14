@@ -51,12 +51,64 @@ function centerClip(index, animate = true) {
 
 prevClip.onclick = () => centerClip(activeClip - 1);
 nextClip.onclick = () => centerClip(activeClip + 1);
-clipGrid.addEventListener("scroll", () => {
+function clipStep() {
   const [first, second] = clipGrid.children;
-  if (!second) return;
-  const step = second.offsetLeft - first.offsetLeft;
+  return second ? second.offsetLeft - first.offsetLeft : 0;
+}
+
+// Restoring snap during a smooth scroll jumps back to the previously snapped card.
+let snapTimer;
+function restoreSnapWhenIdle() {
+  clearTimeout(snapTimer);
+  snapTimer = setTimeout(() => clipGrid.classList.remove("settling"), 120);
+}
+
+clipGrid.addEventListener("scroll", () => {
+  if (clipGrid.classList.contains("settling")) restoreSnapWhenIdle();
+  const step = clipStep();
   if (step) markClip(Math.round(clipGrid.scrollLeft / step));
 }, { passive: true });
+// Touch and trackpads keep the browser's native scrolling and snap behavior.
+let reelDrag = null;
+let dragged = false;
+clipGrid.addEventListener("pointerdown", event => {
+  if (!event.isPrimary) return;
+  dragged = false;
+  if (event.pointerType !== "mouse" || event.button !== 0 || clipGrid.children.length < 2) return;
+  reelDrag = { id: event.pointerId, x: event.clientX, left: clipGrid.scrollLeft, index: activeClip };
+  const target = event.target.closest(".landing-clip") || clipGrid;
+  target.setPointerCapture(event.pointerId);
+});
+clipGrid.addEventListener("pointermove", event => {
+  if (event.pointerId !== reelDrag?.id) return;
+  const distance = reelDrag.x - event.clientX;
+  if (!dragged) {
+    if (Math.abs(distance) < 6) return;
+    dragged = true;
+    clipGrid.classList.add("dragging");
+  }
+  clipGrid.scrollLeft = reelDrag.left + distance;
+});
+clipGrid.addEventListener("lostpointercapture", event => {
+  if (event.pointerId !== reelDrag?.id) return;
+  const { left, index } = reelDrag;
+  reelDrag = null;
+  if (!dragged) return;
+  const distance = clipGrid.scrollLeft - left;
+  const step = clipStep();
+  const nearest = step ? Math.round(clipGrid.scrollLeft / step) : index;
+  const target = nearest === index && Math.abs(distance) >= Math.min(60, step * .18)
+    ? index + Math.sign(distance) : nearest;
+  clipGrid.classList.replace("dragging", "settling");
+  restoreSnapWhenIdle();
+  centerClip(Math.max(0, Math.min(target, clipGrid.children.length - 1)));
+});
+clipGrid.addEventListener("click", event => {
+  if (!dragged || event.detail === 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 clipGrid.addEventListener("focusin", event => {
   const card = event.target.closest(".landing-clip");
   if (card?.matches(":focus-visible")) centerClip(Number(card.dataset.index));
@@ -81,7 +133,7 @@ function renderLibrary(libraryClips) {
     const seconds = Math.round(clip.durationSeconds);
     const duration = seconds ? ` · ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}` : "";
     const parts = clip.groupCount ? ` · ${Number(clip.groupCount)} parça` : "";
-    return `<a class="landing-clip" data-index="${index}" data-clip="${escapeHtml(id)}" href="/ogren?data=${encodeURIComponent(id)}">
+    return `<a class="landing-clip" draggable="false" data-index="${index}" data-clip="${escapeHtml(id)}" href="/ogren?data=${encodeURIComponent(id)}">
       <img src="https://img.youtube.com/vi/${escapeHtml(clip.youtubeId)}/maxresdefault.jpg" alt="" loading="lazy" draggable="false">
       ${id === previewId ? '<span class="trial-label">İlk 2 parçayı ücretsiz dene</span>' : ""}
       <div class="clip-caption">

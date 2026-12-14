@@ -445,8 +445,12 @@ body { overflow-x: clip; }
 }
 #landingClipGrid {
   position:relative; display:flex; gap:10px; padding-inline:var(--edge);
+  cursor:grab; -webkit-user-select:none; user-select:none;
   overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; scroll-snap-type:x mandatory;
 }
+#landingClipGrid.dragging { cursor:grabbing; }
+#landingClipGrid:is(.dragging,.settling) { scroll-snap-type:none; }
+#landingClipGrid .landing-clip { cursor:inherit; }
 #landingClipGrid::-webkit-scrollbar { display:none; }
 .landing-clip {
   flex:0 0 100%; min-width:0; aspect-ratio:16/9; overflow:hidden; position:relative;
@@ -581,7 +585,7 @@ body { overflow-x: clip; }
 @media(prefers-reduced-motion:no-preference) {
   .landing-clip::after,.clip-caption svg { transition:opacity .38s; }
   .landing-clip img { transition:transform .7s ease; }
-  .landing-clip.in-frame:hover img { transform:scale(1.04); }
+  #landingClipGrid:not(.dragging) .landing-clip.in-frame:hover img { transform:scale(1.04); }
   .reel-track::before { transition:transform .4s; }
   .arm-pivot { transition:transform .48s ease; }
   .listening .vinyl { animation:record-spin 3.2s linear infinite; }
