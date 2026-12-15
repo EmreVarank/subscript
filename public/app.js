@@ -1619,7 +1619,7 @@ function showSection(section, updateUrl = true) {
     cleanUrl.search = "";
     window.history.replaceState({ section }, "", cleanUrl);
   }
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 let adminViewLoaded = false;
