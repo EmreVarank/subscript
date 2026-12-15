@@ -328,37 +328,51 @@ button { cursor: pointer; }
   position: relative;
   display: block;
   width: 56px;
-  height: 32px;
+  height: 30px;
   flex: 0 0 auto;
   border-radius: 999px;
-  background: #d1d5db;
+  background: #e1e4e9;
+  box-shadow: inset 0 0 0 1px #9ba1aa;
   cursor: pointer;
-  transition: background-color .2s ease;
+  transition: background-color .15s ease;
   -webkit-tap-highlight-color: transparent;
 }
-.theme-switch:has(input:checked) { background: #22c55e; }
 .theme-switch input {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
-.theme-switch span {
+.theme-switch:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.theme-switch-thumb {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
+  top: 3px;
+  left: 4px;
+  display: grid;
+  place-items: center;
   width: 24px;
   height: 24px;
-  margin: 4px;
   border-radius: 50%;
   background: #fff;
-  transition: transform .2s ease;
+  color: #606772;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .22);
+  transition: transform .15s ease;
+  pointer-events: none;
 }
-.theme-switch:has(input:checked) span { transform: translateX(24px); }
+.theme-switch-moon,
+.theme-switch input:checked + .theme-switch-thumb .theme-switch-sun { display: none; }
+.theme-switch input:checked + .theme-switch-thumb .theme-switch-moon { display: block; }
+.theme-switch input:checked + .theme-switch-thumb { transform: translateX(24px); }
+@media (prefers-reduced-motion: reduce) {
+  .theme-switch, .theme-switch-thumb { transition: none; }
+}
 .header-profile-button {
   display: flex;
   align-items: center;
@@ -2486,9 +2500,10 @@ body.dark-theme .glass-radio-group label:hover,
 body.dark-theme .glass-radio-group input:checked + label {
   color: #fff;
 }
-body.dark-theme .theme-switch { background: #496055; }
-body.dark-theme .theme-switch:has(input:checked) { background: #78a58d; }
-body.dark-theme .theme-switch span { background: #f7f3eb; }
+body.dark-theme .theme-switch {
+  background: #39463f;
+  box-shadow: inset 0 0 0 1px #819388;
+}
   background: var(--bg-card-hover);
 }
 body.dark-theme .video-card,
