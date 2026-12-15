@@ -2979,6 +2979,15 @@ body.dark-theme .side-nav-footer {
 .review-queue-item span:first-child { display: grid; gap: 2px; }
 .review-queue-item strong { font-size: 13px; color: var(--orange); }
 .review-queue-item small { color: var(--muted); font-size: 10px; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .review-queue-item { transition: transform .28s ease, border-color .2s; }
+  .review-queue-list:has(:nth-child(2)):is(:hover, :focus-within) .review-queue-item:first-child {
+    transform: translateY(-3px) rotate(-1.4deg);
+  }
+  .review-queue-list:has(:nth-child(2)):is(:hover, :focus-within) .review-queue-item:last-child {
+    transform: translateY(3px) rotate(1.4deg);
+  }
+}
 .save-item-button { border: 1px solid var(--line); border-radius: 8px; background: var(--bg-card); color: var(--green); cursor: pointer; font: 700 11px "Sofia Sans", sans-serif; padding: 7px 10px; transition: background .16s ease, border-color .16s ease, color .16s ease; }
 .save-item-button:hover { background: rgba(72, 116, 103, .12); border-color: var(--green); }
 .save-item-button:disabled { cursor: not-allowed; opacity: .55; }
