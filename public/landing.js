@@ -7,13 +7,13 @@ const defaultClips = [
   { title: "The Godfather", level: "C1", youtubeId: "4m8f8dLa_ig" }
 ];
 
-let clips = [...defaultClips];
+
 const backdrop = document.getElementById("landingBackdrop");
 const previewImage = document.getElementById("heroPreviewImage");
 const previewMeta = document.getElementById("heroPreviewMeta");
 const clipGrid = document.getElementById("landingClipGrid");
 const count = document.getElementById("heroClipCount");
-let current = 0;
+
 let previewId = "the-office";
 const escapeHtml = (value) => String(value ?? "")
   .replace(/&/g, "&amp;")
@@ -152,7 +152,7 @@ function renderLibrary(libraryClips) {
       <img src="https://img.youtube.com/vi/${escapeHtml(clip.youtubeId)}/maxresdefault.jpg" alt="" loading="lazy" draggable="false">
       ${id === previewId ? '<span class="trial-label">İlk 2 parçayı ücretsiz dene</span>' : ""}
       <div class="clip-caption">
-        <div><strong>${escapeHtml(clip.title)}</strong><small>${escapeHtml(clip.level || "B1")}${duration}${parts}</small></div>
+        <div><strong>${escapeHtml(clip.title)}</strong><small>${escapeHtml(clip.level || "")}${duration}${parts}</small></div>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
       </div>
     </a>`;
@@ -172,33 +172,39 @@ function renderLibrary(libraryClips) {
   centerClip(Math.max(0, index) + (clipCount > 1 ? 1 : 0), false);
 }
 
-function showClip() {
-  if (!backdrop || !clips.length) return;
-  const clip = clips[current % clips.length];
-  backdrop.style.backgroundImage = `url("https://img.youtube.com/vi/${clip.youtubeId}/maxresdefault.jpg")`;
-  if (previewImage) {
-    previewImage.src = `https://img.youtube.com/vi/${clip.youtubeId}/maxresdefault.jpg`;
-    previewImage.alt = `${clip.title} örnek klibi`;
+// The static example is the first exercise in the bundled The Office clip.
+function showExample(catalog) {
+  const example = catalog.find(clip => clip.id === "the-office" && clip.youtubeId === "gO8N3L_aERg");
+  previewImage.closest("aside").hidden = !example;
+  if (!example) {
+    backdrop.style.backgroundImage = "none";
+    return;
   }
-  if (previewMeta) previewMeta.textContent = `${clip.level || "B1"} · ${String(clip.title || "ÖRNEK KLİP").toUpperCase()}`;
-  current += 1;
+  previewMeta.textContent = [example.level, example.title].filter(Boolean).join(" · ");
+  const seconds = Math.round(example.durationSeconds);
+  document.getElementById("heroDuration").textContent = seconds
+    ? [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":") : "";
 }
 
-if (count) count.textContent = clips.length;
-showClip();
-renderLibrary(clips);
-
+backdrop.style.backgroundImage = `url("${previewImage.src}")`;
+renderLibrary(defaultClips);
 fetch("/api/clips")
-  .then((response) => response.ok ? response.json() : null)
-  .then((data) => {
-    if (data?.clips?.length) {
-      clips = data.clips;
-      previewId = data.trialClipId;
-      if (count) count.textContent = clips.length;
-      current = 0;
-      showClip();
-      renderLibrary(clips);
-    }
+  .then(response => response.ok ? response.json() : null)
+  .then(data => {
+    if (!data?.clips?.length) return;
+    previewId = data.trialClipId;
+    count.textContent = data.clips.length;
+    showExample(data.clips);
+    renderLibrary(data.clips);
+    const available = [...new Set(data.clips.map(clip => clip.level).filter(Boolean))].sort();
+    const names = new Intl.ListFormat("tr").format(available);
+    document.querySelectorAll("[data-catalog-levels]").forEach(el => {
+      el.textContent = names ? `Şu an kitaplıkta ${names} klipleri var.` : "Klipleri kitaplıkta inceleyebilirsin.";
+    });
+    levels.forEach(btn => { btn.hidden = !available.includes(btn.textContent); });
+    const first = [...levels].find(btn => !btn.hidden);
+    if (!first) studio.hidden = true;
+    else if (!available.includes(sampleLevel)) chooseSample(first.textContent);
   })
   .catch(() => {});
 
@@ -332,16 +338,16 @@ billingInputs.forEach((input) => input.addEventListener("change", () => updateBi
 if (proCheckoutBtn) proCheckoutBtn.addEventListener("click", () => startCheckout(proCheckoutBtn.dataset.plan || "pro_monthly"));
 
 function updateLandingAuthButton() {
-  const button = landingLoginBtn;
   clipGrid.classList.toggle("guest", !landingAuthenticated);
+  document.querySelector(".landing-hero-note").hidden = landingAuthenticated;
+  landingLoginBtn.hidden = landingAuthenticated;
   if (landingAuthenticated) {
-    button.innerHTML = 'Öğrenmeye git <span>↗</span>';
-    button.onclick = () => location.assign("/ogren");
-  } else {
-    button.onclick = () => location.assign("/dene");
+    document.getElementById("heroStartBtn").innerHTML = 'Öğrenmeye git <span>→</span>';
   }
 }
 
+landingLoginBtn.onclick = () => openAuthModal("login");
+document.getElementById("heroStartBtn").onclick = () => location.assign(landingAuthenticated ? "/ogren" : "/dene");
 updateLandingAuthButton();
 fetch("/api/me", { credentials: "same-origin" })
   .then((response) => response.ok ? response.json() : null)
@@ -554,10 +560,7 @@ window.addEventListener("keydown", (e) => {
 
 // Keep account links separate from the two-part guest trial.
 document.querySelectorAll('[data-auth-trigger="register"]').forEach((btn) => {
-  btn.addEventListener("click", () => {
-    if (btn.closest(".landing-footer-links")) return openAuthModal("register");
-    location.assign(landingAuthenticated ? "/ogren" : "/dene");
-  });
+  btn.addEventListener("click", () => openAuthModal("register"));
 });
 document.querySelectorAll('[data-auth-trigger="login"]').forEach((btn) => {
   btn.addEventListener("click", () => openAuthModal("login"));
@@ -697,10 +700,8 @@ async function setupLandingGoogleButton() {
 }
 setupLandingGoogleButton();
 
-// Five original variations on one situation. Audio starts only on explicit play.
+// Original variations on one situation. Audio starts only on explicit play.
 const samples = {
-  A1: ["I missed my train.", "Trenimi kaçırdım."],
-  A2: ["I missed the train because I was late.", "Geç kaldığım için treni kaçırdım."],
   B1: ["By the time I got to the station, the train had already left.", "İstasyona vardığımda tren çoktan kalkmıştı."],
   B2: ["If I’d left home a little earlier, I would have caught the train.", "Evden biraz daha erken çıksaydım trene yetişirdim."],
   C1: ["Had it not been for a last-minute change of platform, I’d have made it.", "Son anda peron değişmeseydi trene yetişirdim."]

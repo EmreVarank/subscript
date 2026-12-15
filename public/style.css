@@ -4098,10 +4098,72 @@ body.dark-theme .profile-tip-card { background: rgba(232, 93, 63, .1); }
 /* Two-part guest lesson */
 .trial-brand, .trial-login { display:none }
 .trial :is(#sideNav,.header-context,#libraryTriggerBtn,#headerProfileButton,#changeClipLink,#resetClipProgressBtn,#saveClipBtn) { display:none!important }
-.trial .app-shell { display:block; max-width:1180px; padding-bottom:20px }
+.trial .app-shell { display:block; max-width:1180px; margin-inline:auto; padding-bottom:20px }
 .trial .app-header { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:16px }
 .trial .trial-brand,.trial .trial-login { display:flex; align-items:center; gap:9px; font-weight:750; color:var(--ink); text-decoration:none }
-.trial .trial-login { border-radius:12px; padding:11px 17px; background:#356855; color:white; font-size:14px }
+.trial {
+  --trial-play: #203d33;
+  --trial-contrast: #fffdf8;
+  --trial-action: #bd4523;
+  --trial-tint: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.trial.dark-theme {
+  --trial-play: #d5e7d9;
+  --trial-contrast: #152a21;
+  --trial-action: #ff956c;
+}
+.trial .trial-login,
+.trial .video-controls button,
+.trial .answer-actions button {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  transform: none;
+  transition: background-color .15s, border-color .15s;
+}
+.trial .trial-login { padding: 10px 16px; border-color: var(--line); }
+.trial .answer-actions .hint-button,
+.trial .video-controls .speed-button { background: var(--trial-tint); }
+.trial .video-controls button svg { width: 18px; height: 18px; color: inherit; }
+.trial .video-controls .listen-button { background: var(--trial-play); color: var(--trial-contrast); }
+.trial .answer-actions .check-button { background: var(--trial-action); color: var(--trial-contrast); }
+.trial .listen-button:not(.is-playing) .audio-wave { display: none; }
+.trial .video-controls button:disabled { opacity: .32; cursor: default; }
+.trial .trial-login:hover,
+.trial .video-controls :is(.round-button,.speed-button):hover:not(:disabled),
+.trial .answer-actions .hint-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+  border-color: transparent;
+}
+.trial .video-controls .listen-button:hover:not(:disabled) { background: color-mix(in srgb,var(--trial-play) 86%,var(--trial-contrast)); }
+.trial .answer-actions .check-button:hover:not(:disabled) { background: color-mix(in srgb,var(--trial-action) 85%,black); }
+.trial :is(.trial-login,.video-controls button,.answer-actions button):focus-visible {
+  outline: 2px solid var(--trial-play);
+  outline-offset: 2px;
+}
+.trial .answer-card :is(.word-static,.shortcut-pill,.hint-count) { color: var(--ink); }
+.trial .answer-card .shortcut-pill kbd { background: var(--trial-tint); color: var(--ink); border-color: var(--line); box-shadow: none; }
+.trial .answer-card .segment-number { color: var(--trial-action); background: color-mix(in srgb,var(--trial-action) 9%,transparent); }
+.trial .answer-card .word-tiles-group { background: transparent; }
+.trial .answer-card .tile-char-input {
+  color: var(--ink);
+  caret-color: var(--trial-play);
+  border-color: var(--line);
+  border-bottom: 2px solid color-mix(in srgb,var(--ink) 35%,var(--line));
+}
+.trial .answer-card .tile-char-input:focus {
+  background: var(--trial-tint);
+  border-color: var(--trial-play);
+  box-shadow: 0 0 0 3px color-mix(in srgb,var(--trial-play) 14%,transparent);
+  outline: none;
+  transform: none;
+}
+.trial .answer-card .tile-char-input.is-hinted { outline: 1px dashed currentColor; outline-offset: -4px; }
 .trial .trial-brand img { border-radius:9px }
 .trial .app-header #lessonProgress:not([hidden]) { grid-area:1/2 }
 .trial .app-header .header-profile-wrap { grid-area:1/3 }
