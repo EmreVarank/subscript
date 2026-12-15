@@ -985,10 +985,7 @@ function applyTheme(theme) {
   const isDark = theme === "dark";
   document.body.classList.toggle("dark-theme", isDark);
   const themeToggle = $("themeToggle");
-  if (themeToggle) {
-    themeToggle.checked = isDark;
-    themeToggle.setAttribute("aria-label", isDark ? "Açık temaya geç" : "Koyu temaya geç");
-  }
+  if (themeToggle) themeToggle.checked = isDark;
 }
 
 let noticeTimer = null;
