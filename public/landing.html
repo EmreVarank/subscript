@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/landing.css?v=20" />
+    <link rel="stylesheet" href="/landing.css?v=22" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <link rel="stylesheet" href="/theme.css?v=1" />
@@ -29,7 +29,10 @@
             <a href="#levels">Seviyeler</a>
             <a href="#fiyatlandirma">Fiyatlandırma</a>
           </div>
-          <button class="landing-login" id="landingLoginBtn" type="button">Giriş yap</button>
+          <div class="landing-nav-actions">
+            <button class="landing-login" id="landingLoginBtn" type="button">Giriş yap</button>
+            <a class="landing-nav-start" href="/dene">Başla</a>
+          </div>
         </nav>
         <div class="landing-hero-layout">
           <div class="landing-hero-copy">
@@ -107,12 +110,6 @@
             <div id="levelSample" aria-live="polite" aria-atomic="true">
               <blockquote lang="en" id="levelLine"></blockquote>
               <span id="levelTranslation"></span>
-            </div>
-            <div class="listening-actions">
-              <button type="button" id="playSample" class="landing-primary">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3v14l12-7z"/><path d="M4 4h12v12H4z"/></svg>
-                <span>Dinle</span>
-              </button>
             </div>
           </div>
           <div class="train-scene">
@@ -260,8 +257,8 @@
     </div>
 
     <div class="landing-toast-region" id="landingToastRegion" aria-live="polite" aria-atomic="true" hidden></div>
-    <script type="module" src="/scenes/story.js?v=2"></script>
-    <script src="/landing.js?v=20"></script>
+    <script type="module" src="/scenes/story.js?v=3"></script>
+    <script src="/landing.js?v=21"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>

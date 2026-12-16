@@ -337,6 +337,9 @@ function updateLandingAuthButton() {
   clipGrid.classList.toggle("guest", !landingAuthenticated);
   document.querySelector(".landing-hero-note").hidden = landingAuthenticated;
   landingLoginBtn.hidden = landingAuthenticated;
+  const navStart = document.querySelector(".landing-nav-start");
+  navStart.href = landingAuthenticated ? "/ogren" : "/dene";
+  navStart.textContent = landingAuthenticated ? "Devam et" : "Başla";
   if (landingAuthenticated) {
     document.getElementById("heroStartBtn").innerHTML = 'Öğrenmeye git <span>→</span>';
   }
@@ -445,7 +448,7 @@ function openAuthModal(mode = "login", destination = "/ogren") {
   if (landingAuthenticated) return location.assign(destination);
   afterAuth = destination;
   if (!authBackdrop) return;
-  stopListening();
+  document.getElementById("sampleAudio")?.pause();
   if (authForm) authForm.reset();
   setAuthMode(mode);
   authBackdrop.querySelector(".landing-auth-content").scrollTop = 0;

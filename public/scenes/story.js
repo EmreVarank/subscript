@@ -34,7 +34,6 @@ const examples = {
 const studio = document.querySelector(".listening-studio");
 const buttons = studio.querySelectorAll(".level-selector button");
 const line = document.getElementById("levelLine");
-const play = document.getElementById("playSample");
 const audio = document.getElementById("sampleAudio");
 const progress = studio.querySelector(".scene-track div");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -230,7 +229,6 @@ function stop() {
   line.children[current]?.classList.remove("current-word");
   current = -1;
   studio.classList.remove("listening");
-  play.querySelector("span").textContent = "Dinle";
   progress.style.transform = "scaleX(0)";
   paint(level, 1);
 }
@@ -252,13 +250,15 @@ function select(id) {
   preview();
 }
 
-buttons.forEach(button => button.addEventListener("click", () => select(button.textContent)));
-play.addEventListener("click", async () => {
-  if (playing) return stop();
+buttons.forEach(button => button.addEventListener("click", () => {
+  select(button.textContent);
+  startPlayback();
+}));
+
+async function startPlayback() {
   cancelAnimationFrame(frame);
   playing = true;
   studio.classList.add("listening");
-  play.querySelector("span").textContent = "Durdur";
   audio.currentTime = 0;
   sync();
   try {
@@ -266,8 +266,10 @@ play.addEventListener("click", async () => {
   } catch (error) {
     if (error.name === "AbortError") return;
     stop();
-    play.querySelector("span").textContent = "Tekrar dene";
   }
+}
+audio.addEventListener("pause", () => {
+  if (playing && audio.paused) stop();
 });
 audio.addEventListener("ended", stop);
 document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
