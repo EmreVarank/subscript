@@ -201,10 +201,6 @@ fetch("/api/clips")
     document.querySelectorAll("[data-catalog-levels]").forEach(el => {
       el.textContent = names ? `Şu an kitaplıkta ${names} klipleri var.` : "Klipleri kitaplıkta inceleyebilirsin.";
     });
-    levels.forEach(btn => { btn.hidden = !available.includes(btn.textContent); });
-    const first = [...levels].find(btn => !btn.hidden);
-    if (!first) studio.hidden = true;
-    else if (!available.includes(sampleLevel)) chooseSample(first.textContent);
   })
   .catch(() => {});
 
@@ -700,111 +696,6 @@ async function setupLandingGoogleButton() {
 }
 setupLandingGoogleButton();
 
-// Original variations on one situation. Audio starts only on explicit play.
-const samples = {
-  B1: ["By the time I got to the station, the train had already left.", "İstasyona vardığımda tren çoktan kalkmıştı."],
-  B2: ["If I’d left home a little earlier, I would have caught the train.", "Evden biraz daha erken çıksaydım trene yetişirdim."],
-  C1: ["Had it not been for a last-minute change of platform, I’d have made it.", "Son anda peron değişmeseydi trene yetişirdim."]
-};
-const studio = document.querySelector(".listening-studio");
-const levels = studio.querySelectorAll(".level-selector button");
-const playSample = document.getElementById("playSample");
-const voice = window.speechSynthesis;
-let sampleLevel = "B1";
-let utterance;
-let speechTimer;
-const sampleLine = document.getElementById("levelLine");
-const sampleButtonLabel = playSample.querySelector("span");
-let englishVoice;
-
-function updateVoice() {
-  const voices = voice?.getVoices().filter(v => /^en(-|_|$)/i.test(v.lang)) || [];
-  englishVoice = voices.find(v => v.lang === "en-US") || voices[0];
-  if (!studio.classList.contains("listening")) {
-    sampleButtonLabel.textContent = englishVoice ? "Dinle" : "Takip et";
-  }
-}
-voice?.addEventListener("voiceschanged", updateVoice);
-updateVoice();
-
-function finishListening() {
-  clearTimeout(speechTimer);
-  utterance = null;
-  studio.classList.remove("listening");
-  sampleLine.querySelector(".current-word")?.classList.remove("current-word");
-  updateVoice();
-}
-
-function stopListening() {
-  if (!studio.classList.contains("listening")) return;
-  const speaking = Boolean(utterance);
-  finishListening();
-  if (speaking) voice.cancel();
-}
-
-function chooseSample(level) {
-  stopListening();
-  sampleLevel = level;
-  levels.forEach(btn => btn.setAttribute("aria-pressed", btn.textContent === level));
-  const [line, translation] = samples[level];
-  sampleLine.replaceChildren();
-  for (const word of line.split(" ")) {
-    const span = document.createElement("span");
-    span.textContent = word;
-    if (sampleLine.childElementCount) sampleLine.append(" ");
-    sampleLine.append(span);
-  }
-  document.getElementById("levelTranslation").textContent = translation;
-  document.getElementById("recordLevel").textContent = level;
-}
-
-levels.forEach(btn => btn.onclick = () => {
-  if (btn.textContent === sampleLevel) return;
-  chooseSample(btn.textContent);
-  if (!reducedMotion.matches) {
-    document.getElementById("levelSample").animate(
-      [{ opacity:0, transform:"translateY(7px)" }, { opacity:1, transform:"none" }], { duration:320, easing:"ease-out" }
-    );
-    studio.querySelector(".record-label").animate(
-      [{ transform:"rotate(-90deg)" }, { transform:"rotate(0)" }], { duration:500, easing:"ease-out" }
-    );
-  }
-});
-chooseSample(sampleLevel);
-
-// Browsers without an English voice can still play the sentence word by word.
-function followText() {
-  clearTimeout(speechTimer);
-  utterance = null;
-  let index = 0;
-  function advance() {
-    const word = sampleLine.children[index++];
-    sampleLine.querySelector(".current-word")?.classList.remove("current-word");
-    if (!word) return finishListening();
-    word.classList.add("current-word");
-    speechTimer = setTimeout(advance, 290 + word.textContent.length * 40);
-  }
-  advance();
-}
-
-playSample.onclick = () => {
-  if (studio.classList.contains("listening")) return stopListening();
-  sampleButtonLabel.textContent = "Durdur";
-  studio.classList.add("listening");
-  if (!englishVoice || !window.SpeechSynthesisUtterance) return followText();
-  const speech = new SpeechSynthesisUtterance(samples[sampleLevel][0]);
-  speech.voice = englishVoice;
-  speech.lang = englishVoice.lang;
-  speech.rate = 0.9;
-  speech.onend = () => { if (utterance === speech) finishListening(); };
-  speech.onerror = () => { if (utterance === speech) followText(); };
-  utterance = speech;
-  speechTimer = setTimeout(stopListening, 15000);
-  voice.speak(speech);
-};
-window.addEventListener("pagehide", stopListening);
-document.addEventListener("visibilitychange", () => { if (document.hidden) stopListening(); });
-
 const reveals = new IntersectionObserver(entries => {
   for (const entry of entries) {
     if (!entry.isIntersecting) continue;
@@ -812,7 +703,7 @@ const reveals = new IntersectionObserver(entries => {
     reveals.unobserve(entry.target);
   }
 });
-document.querySelectorAll(".steps-grid, .film-reel, .turntable").forEach(el => reveals.observe(el));
+document.querySelectorAll(".steps-grid, .film-reel").forEach(el => reveals.observe(el));
 
 const params = new URLSearchParams(window.location.search);
 if (params.has("register") || params.has("login")) {

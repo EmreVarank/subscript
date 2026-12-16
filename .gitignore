@@ -37,6 +37,7 @@ ENV/
 
 # Temporary audio files
 *.mp3
+!public/scenes/*.mp3
 *.wav
 *.m4a
 *.webm

@@ -2173,6 +2173,8 @@ function staticFile(req, res, url) {
       ".jpeg":  "image/jpeg",
       ".ico":   "image/x-icon",
       ".woff":  "font/woff",
+      ".webp": "image/webp",
+      ".mp3": "audio/mpeg",
       ".woff2": "font/woff2"
     };
     res.writeHead(200, {

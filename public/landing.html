@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/landing.css?v=19" />
+    <link rel="stylesheet" href="/landing.css?v=20" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <link rel="stylesheet" href="/theme.css?v=1" />
@@ -94,12 +94,15 @@
         <div class="listening-studio">
           <div class="levels-copy">
             <div class="section-label">03 / SEVİYELER</div>
-            <h2>Klip <em>seviyeleri</em></h2>
-            <p><span data-catalog-levels>Şu an kitaplıkta B1, B2 ve C1 klipleri var.</span> Bir seviye seç ve örnek cümleyi karşılaştır.</p>
+            <h2>Aynı hikâye,<br><em>altı farklı seviye.</em></h2>
+            <p>İngilizcen geliştikçe aynı olayı nasıl farklı ifade edebileceğini keşfet.</p>
             <div class="level-selector" role="group" aria-label="Örnek cümle seviyesi">
-              <button type="button" aria-pressed="true">B1</button>
+              <button type="button" aria-pressed="true">A1</button>
+              <button type="button" aria-pressed="false">A2</button>
+              <button type="button" aria-pressed="false">B1</button>
               <button type="button" aria-pressed="false">B2</button>
               <button type="button" aria-pressed="false">C1</button>
+              <button type="button" aria-pressed="false">C2</button>
             </div>
             <div id="levelSample" aria-live="polite" aria-atomic="true">
               <blockquote lang="en" id="levelLine"></blockquote>
@@ -112,30 +115,11 @@
               </button>
             </div>
           </div>
-          <div class="turntable" aria-hidden="true">
-            <div class="vinyl">
-              <div class="vinyl-grooves"></div>
-              <div class="record-label"><b>subscript.</b><span id="recordLevel">B1</span></div>
-            </div>
-            <svg class="tonearm" viewBox="0 0 120 330">
-              <defs>
-                <linearGradient id="metal"><stop stop-color="#726c63"/><stop offset=".25" stop-color="#fffdf5"/><stop offset=".65" stop-color="#c4bfb1"/><stop offset="1" stop-color="#76756a"/></linearGradient>
-              </defs>
-              <circle cx="84" cy="65" r="34" fill="#1c2924"/><circle cx="84" cy="65" r="26" fill="#3b4841" stroke="#969484" stroke-width="2"/>
-              <g class="arm-pivot">
-                <path d="M84 22V210Q84 228 74 239L35 285" stroke="#28332c" stroke-width="14" fill="none"/>
-                <path d="M84 22V210Q84 228 74 239L35 285" stroke="url(#metal)" stroke-width="11" fill="none"/>
-                <rect x="68" y="3" width="32" height="38" rx="4" fill="url(#metal)"/>
-                <circle cx="84" cy="65" r="15" fill="url(#metal)"/><circle cx="84" cy="65" r="6" fill="#27312a"/>
-                <g transform="translate(44 275) rotate(40)">
-                  <rect x="-12" y="-10" width="24" height="50" rx="4" fill="#202922"/>
-                  <rect x="-10" y="31" width="20" height="9" rx="2" fill="#df5c36"/>
-                  <path stroke="#e9e8d6" stroke-width="2" d="M-6 2H6M-6 8H6M-6 14H6"/>
-                </g>
-              </g>
-            </svg>
-            <div class="power-light"></div>
+          <div class="train-scene">
+            <canvas width="980" height="490" aria-hidden="true"></canvas>
+            <div class="scene-track" aria-hidden="true"><div></div></div>
           </div>
+          <audio id="sampleAudio" preload="none"></audio>
         </div>
       </section>
 
@@ -276,7 +260,8 @@
     </div>
 
     <div class="landing-toast-region" id="landingToastRegion" aria-live="polite" aria-atomic="true" hidden></div>
-    <script src="/landing.js?v=19"></script>
+    <script type="module" src="/scenes/story.js?v=2"></script>
+    <script src="/landing.js?v=20"></script>
     <script src="/agentation.js"></script>
   </body>
 </html>
