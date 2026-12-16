@@ -217,7 +217,7 @@ function render() {
   renderSidebar();
 
   // İlk kutuya otomatik odaklan
-  $("fillSentence").querySelector(".tile-char-input:not(:disabled):not([readonly])")?.focus();
+  $("fillSentence").querySelector(".tile-char-input:not(:disabled):not([readonly])")?.focus({ preventScroll: true });
 }
 
 async function saveStudyItem(itemType, content = "") {
@@ -972,22 +972,6 @@ let loginMode = "login";
 const authBackdrop = $("authBackdrop");
 const loginBackdrop = $("loginBackdrop");
 
-function setupTheme() {
-  applyTheme(localStorage.getItem("subscript_theme") || "light");
-  $("themeToggle")?.addEventListener("change", (event) => {
-    const theme = event.currentTarget.checked ? "dark" : "light";
-    localStorage.setItem("subscript_theme", theme);
-    applyTheme(theme);
-  });
-}
-
-function applyTheme(theme) {
-  const isDark = theme === "dark";
-  document.body.classList.toggle("dark-theme", isDark);
-  const themeToggle = $("themeToggle");
-  if (themeToggle) themeToggle.checked = isDark;
-}
-
 let noticeTimer = null;
 function showAppNotice(message, type = "info", action) {
   const notice = $("appNotice");
@@ -1082,7 +1066,6 @@ async function startTrial() {
   if (globalCatalog.find(c => c.id === clipId)) trialParts = readTrial(clipId);
   if (trialParts.length === 2) return location.replace("/?login&trial");
   document.body.classList.add("trial");
-  setupTheme();
   await loadClip(clipId);
 }
 
@@ -1471,9 +1454,11 @@ function sectionForPath(pathname) {
   return "learn";
 }
 
+const settingsTitles = { account: "Hesap", profile: "Profil", courses: "Kurslar", appearance: "Görünüm" };
+
 function settingsPageForPath(pathname) {
   const page = pathname.split("/")[2];
-  return ["account", "profile", "courses"].includes(page) ? page : "account";
+  return Object.hasOwn(settingsTitles, page) ? page : "account";
 }
 
 function updateSettingsIdentity() {
@@ -1486,7 +1471,7 @@ function updateSettingsIdentity() {
 }
 
 function showSettingsPage(page = settingsPageForPath(window.location.pathname)) {
-  const normalizedPage = ["account", "profile", "courses"].includes(page) ? page : "account";
+  const normalizedPage = Object.hasOwn(settingsTitles, page) ? page : "account";
   $("updatePasswordForm").reset();
   $("settingsPassMsg").textContent = "";
   if (authUser) {
@@ -1510,6 +1495,7 @@ function showSettingsPage(page = settingsPageForPath(window.location.pathname)) 
   const pages = {
     account: ["Hesabım", "Güvenlik ve hesap bilgilerini yönet."],
     profile: ["Profilim", "Avatarını ve kişisel bilgilerini düzenle."],
+    appearance: ["Görünüm", "Renk paletini ve ekran modunu seç."],
     courses: ["Kurslarım", "Kendi çalışma ritmini belirle."]
   };
   const [title, summary] = pages[normalizedPage];
@@ -1522,7 +1508,6 @@ function updateAppBreadcrumbs(section) {
   const sectionLink = $("breadcrumbSectionLink");
   const current = $("breadcrumbCurrent");
   if (!sectionLink || !current) return;
-  const settingsTitles = { account: "Hesap", profile: "Profil", courses: "Kurslar" };
   const configuration = section === "settings"
     ? { label: "Ayarlar", href: "/settings/account", current: settingsTitles[settingsPageForPath(window.location.pathname)] || "Hesap" }
     : section === "profile"
@@ -1588,9 +1573,8 @@ function showSection(section, updateUrl = true) {
     loadSavedItems();
   }
   if (isSettings) {
-    const pageTitles = { account: "Hesap", profile: "Profil", courses: "Kurslar" };
     const currentPage = settingsPageForPath(window.location.pathname);
-    document.title = `subscript. — Ayarlar · ${pageTitles[currentPage] || "Hesap"}`;
+    document.title = `subscript. — Ayarlar · ${settingsTitles[currentPage] || "Hesap"}`;
     updateProfileUI();
     showSettingsPage(currentPage);
   }
@@ -1759,7 +1743,6 @@ function setupNavigation() {
     }
   });
   updateProfileUI();
-  setupTheme();
   $("headerProfileButton").addEventListener("click", () => {
     if (!authToken || !authUser) {
       openLoginModal();

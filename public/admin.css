@@ -53,7 +53,7 @@
 .admin-heading {
   display:flex; align-items:center; justify-content:space-between; gap:8px;
   min-height:140px; padding:26px 32px; border-radius:22px; color:white;
-  background:url(/admin-art.svg) right 26% center / auto 100% no-repeat,linear-gradient(110deg,#183d34,#306e5b);
+  background:url(/admin-art.svg) right 26% center / auto 100% no-repeat,linear-gradient(110deg,var(--deep),var(--banner-end));
 }
 .admin-heading h1 { color:white; }
 .admin-heading p { margin-top:6px; color:#d4eee5; font-size:13px; }
@@ -67,7 +67,7 @@
 }
 .adm-tabs { grid-template-columns:repeat(3,1fr); padding:6px; gap:4px; }
 .adm-tabs button { border:0; background:transparent; }
-.adm-tabs [aria-pressed=true],.admin-workspace form button,.admin-workspace #editorSaveBtn { background:#356855; color:white!important; }
+.adm-tabs [aria-pressed=true],.admin-workspace form button,.admin-workspace #editorSaveBtn { background:var(--primary); color:white!important; }
 .admin-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .admin-metrics article { position:relative; display:grid; gap:4px; }
 .admin-metrics strong { font-size:30px; line-height:1.25; letter-spacing:-.04em; }
@@ -138,7 +138,7 @@
   #usersTableBody td:nth-child(4)::before { content:"Plan · "; }
 }
 @container(max-width:540px) {
-  .admin-heading { background-image:linear-gradient(110deg,#183d34,#306e5b); background-size:cover; }
+  .admin-heading { background-image:linear-gradient(110deg,var(--deep),var(--banner-end)); background-size:cover; }
   .admin-metrics strong { font-size:25px; }
   .admin-metrics i { top:34px; }
   .admin-metrics small { font-size:12px; }

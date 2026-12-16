@@ -49,7 +49,7 @@
 #weekCalendar b { display:grid; place-items:center; width:clamp(30px,5cqi,44px); aspect-ratio:1; background:var(--bg-card); border-radius:50%; font-size:15px; }
 #weekCalendar .today { color:var(--green); font-weight:800; }
 #weekCalendar .today b { outline:2px solid var(--green); outline-offset:2px; }
-#weekCalendar .active b { background:#318366; color:white; font-size:20px; }
+#weekCalendar .active b { background:var(--primary); color:white; font-size:20px; }
 #profileView .profile-achievement { padding-block:12px; gap:13px; }
 #profileView .achievement-badge { width:44px; height:44px; border-radius:15px; font-size:22px; background:var(--bg-card); }
 #profileView .is-earned .achievement-badge { background:#ffe5a0; }
@@ -57,7 +57,7 @@
 #profileView .profile-achievement small,#profileView .achievement-status { font-size:13px; }
 #profileView .achievement-status { white-space:nowrap; }
 #profileView .profile-action-button { font-size:14px; padding:12px 14px; border-radius:12px; }
-#profileView .profile-resume-card { background:linear-gradient(128deg,#163e36,#337860); }
+#profileView .profile-resume-card { background:linear-gradient(128deg,var(--deep),var(--banner-end)); }
 #profileView .profile-resume-card .profile-action-button { background:#ffda80; border:0; box-shadow:0 3px #d79d40; color:#342810; }
 #profileView .profile-resume-card p:not(.eyebrow),#profileView .profile-tip-card p:not(.eyebrow),#profileView .profile-preference { font-size:14px; line-height:1.5; }
 #profileView .profile-tip-card { background:var(--soft); }
@@ -113,7 +113,7 @@ body:has(#faceEditor[open]) { overflow:hidden; }
 #faceChoices i { display:block; width:100%; height:100%; border-radius:50%; box-shadow:inset 0 -3px 0 #30100515; }
 #faceEditor #faceChoices button[aria-pressed=true] { border-color:var(--green); background:var(--bg-surface); }
 #faceEditor footer { border-top:1px solid var(--line); position:sticky; bottom:0; background:var(--bg-surface); }
-#faceEditor #saveAvatarButton { background:#326653; color:white; padding-inline:24px; box-shadow:0 3px 0 #204638; }
+#faceEditor #saveAvatarButton { background:var(--primary); color:white; padding-inline:24px; box-shadow:0 3px 0 var(--deep); }
 #avatarSaveMessage { margin:0; font-size:14px; text-align:center; }
 #avatarSaveMessage:not(:empty) { padding-bottom:10px; }
 @media(max-width:680px) {
@@ -142,7 +142,7 @@ body.dark-theme #profileMenu #profileLogout { color:#ff9e92; }
 #faceChoices .tones [aria-pressed=true] i::after { content:"✓"; color:white; font-weight:800; font-style:normal; text-shadow:0 1px 4px #111a; }
 #faceEditor { scroll-padding-block:14px 80px; }
 #faceEditor #shuffleFace:hover { color:var(--green); border-color:currentColor; }
-#faceEditor #saveAvatarButton:hover { background:#214e40; }
+#faceEditor #saveAvatarButton:hover { background:var(--deep); }
 #profileMenu { max-height:calc(100dvh - 92px); overflow-y:auto; }
 #headerProfileName { max-width:min(136px,23vw); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 @media (max-width: 360px) {

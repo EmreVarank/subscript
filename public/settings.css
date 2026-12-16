@@ -6,7 +6,7 @@
 }
 body.dark-theme #settingsView { --danger:#ff9e95; }
 .prefs-banner {
-  background:radial-gradient(circle at 81% 100%,#ffffff0a 0 132px,transparent 133px),linear-gradient(105deg,#183d34,#2c6857);
+  background:radial-gradient(circle at 81% 100%,#ffffff0a 0 132px,transparent 133px),linear-gradient(105deg,var(--deep),var(--banner-end));
   border-radius:22px;
   position:relative;
   isolation:isolate;
@@ -28,7 +28,7 @@ body.dark-theme #settingsView { --danger:#ff9e95; }
   text-decoration:none; font-weight:700; font-size:16px; border-radius:12px; color:var(--muted);
 }
 .prefs-tabs a:hover { background:var(--wash); }
-.prefs-tabs a.active { background:#336956; color:white; box-shadow:inset 0 -3px #254e40; }
+.prefs-tabs a.active { background:var(--primary); color:white; box-shadow:inset 0 -3px var(--deep); }
 .prefs-tabs svg,.prefs-face > svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
 .prefs-grid { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr); gap:18px; align-items:start; }
 #settingsView .settings-page,.prefs-side { display:grid; gap:16px; min-width:0; }
@@ -52,8 +52,8 @@ body.dark-theme #settingsView { --danger:#ff9e95; }
 #settingsView button:hover { border-color:var(--green); background:var(--wash); }
 #settingsView button:active { transform:translateY(2px); box-shadow:none; }
 #settingsView button:disabled { opacity:.6; cursor:wait; }
-#settingsView .prefs-save { color:#fff; background:#356955; border-color:#356955; box-shadow:0 3px #234b3c; justify-self:start; }
-#settingsView .prefs-save:hover { background:#285644; }
+#settingsView .prefs-save { color:#fff; background:var(--primary); border-color:var(--primary); box-shadow:0 3px var(--deep); justify-self:start; }
+#settingsView .prefs-save:hover { background:var(--deep); }
 #settingsView .danger-row { border-color:color-mix(in srgb,var(--danger) 30%,var(--line)); }
 #settingsView :is(#deleteAccountBtn,#settingsLogout) { color:var(--danger); }
 #settingsView #deleteAccountBtn { border-color:color-mix(in srgb,var(--danger) 38%,transparent); box-shadow:none; }
