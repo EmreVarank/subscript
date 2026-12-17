@@ -1279,7 +1279,17 @@ async function loadUserStats() {
     if ($('profileMinutes')) $('profileMinutes').textContent = Math.round(stats.totalMinutes || 0);
     if ($('profileAccuracy')) $('profileAccuracy').textContent = stats.totalCompleted ? `%${Math.round(stats.accuracy)}` : '—';
     if ($('profileStreak')) $('profileStreak').textContent = stats.currentStreak || 0;
-    if ($('profilePoints')) $('profilePoints').textContent = stats.totalPoints || 0;
+    const formatNumber = new Intl.NumberFormat("tr-TR");
+    $("profilePoints").textContent = formatNumber.format(stats.totalPoints);
+    $("profileCompletionPoints").textContent = formatNumber.format(stats.completionPoints);
+    $("profileBonusPoints").textContent = formatNumber.format(stats.firstTryBonusPoints);
+    const dailyProgress = $("profileDailyProgress");
+    dailyProgress.max = stats.dailyGoalMinutes;
+    dailyProgress.value = Math.min(stats.todayMinutes, stats.dailyGoalMinutes);
+    $("profileDailyCount").textContent = `${formatNumber.format(stats.todayMinutes)} / ${stats.dailyGoalMinutes} dk`;
+    $("profileDailyCopy").textContent = stats.todayMinutes >= stats.dailyGoalMinutes
+      ? "Bugünkü hedefini tamamladın."
+      : "Süre, bugün tamamladığın parçalara göre tahmin edilir.";
     if ($('profileCompletedCount')) $('profileCompletedCount').textContent = stats.totalCompleted || 0;
     const weeklyGoal = Number(stats.weeklyGoal) || 3;
     const days = Number(stats.weeklyActiveDays) || 0;
@@ -1298,18 +1308,21 @@ async function loadUserStats() {
       cell.append(label, mark);
       return cell;
     }));
-    const completed = Number(stats.totalCompleted) || 0;
-    const streak = Number(stats.currentStreak) || 0;
-    const updateAchievement = (cardId, statusId, reached, progress) => {
-      const card = $(cardId);
-      const status = $(statusId);
-      if (card) card.classList.toggle("is-earned", reached);
-      if (status) status.textContent = reached ? "Kazanıldı" : progress;
-    };
-    updateAchievement("achievementFirst", "achievementFirstStatus", completed >= 1, "0 / 1");
-    updateAchievement("achievementHunter", "achievementHunterStatus", completed >= 10, `${Math.min(completed, 10)} / 10`);
-    updateAchievement("achievementRegular", "achievementRegularStatus", streak >= 3, `${Math.min(streak, 3)} / 3`);
-    $("badgeCount").textContent = document.querySelectorAll(".profile-achievement.is-earned").length + " / 3";
+    const milestones = [
+      ["First", stats.totalCompleted, "parça"],
+      ["Hunter", stats.totalCompleted, "parça"],
+      ["Regular", stats.longestStreak, "gün"]
+    ];
+    let earned = 0;
+    for (const [id, total, unit] of milestones) {
+      const progress = $(`achievement${id}Progress`);
+      progress.value = Math.min(total, progress.max);
+      const complete = progress.value === progress.max;
+      $(`achievement${id}`).classList.toggle("is-earned", complete);
+      $(`achievement${id}Status`).textContent = complete ? "Tamamlandı" : `${progress.value} / ${progress.max} ${unit}`;
+      if (complete) earned++;
+    }
+    $("badgeCount").textContent = `${earned} / ${milestones.length} tamamlandı`;
     $("profileResumeAction").textContent = stats.lastProgress ? "Çalışmaya dön" : "Pratiğe başla";
     if ($("profileResumeTitle") && stats.lastProgress) {
       $("profileResumeTitle").textContent = stats.lastProgress.clipTitle;
@@ -1415,17 +1428,6 @@ function updateProfileUI() {
   const isAuthenticated = Boolean(authToken && authUser);
   const name = isAuthenticated ? (authUser.displayName || authUser.name) : "Misafir";
   const level = isAuthenticated ? authUser.level : "";
-  const dailyMinutes = isAuthenticated ? Number(authUser.dailyMinutes || 10) : 10;
-  const dailyGoal = isAuthenticated ? authUser.learningGoal : "listening";
-  const dailyPlanCopy = {
-    listening: ["Dinleme kulağını geliştir.", "Kısa bir sahneyi dinle, zorlandığın cümleleri tekrar et."],
-    speaking: ["Duyduğunu sesli tekrar et.", "Bir sahne seç, cümleleri durdurup kendi sesinle yeniden söyle."],
-    work: ["İş İngilizcesi için kısa pratik yap.", "Bugün bir sahnedeki doğal ifadeyi seçip notlarına ekle."],
-    travel: ["Seyahat İngilizcesine bir adım yaklaş.", "Bugün günlük bir diyaloğu dinle ve en az bir kalıbı tekrar et."]
-  };
-  const [dailyPlanTitle, dailyPlanDescription] = dailyPlanCopy[dailyGoal] || dailyPlanCopy.listening;
-  const language = localStorage.getItem("subscript_language") || "en";
-  const flags = { en: "🇬🇧", de: "🇩🇪", fr: "🇫🇷", es: "🇪🇸" };
   document.querySelectorAll(".avatar").forEach((avatar) => {
     avatar.hidden = !isAuthenticated;
   });
@@ -1445,10 +1447,7 @@ function updateProfileUI() {
   if ($("profilePageName")) $("profilePageName").textContent = name;
   if ($("profilePageEmail")) $("profilePageEmail").textContent = isAuthenticated ? authUser.email : "Misafir olarak devam ediyorsun";
   if ($("profilePageLevel")) $("profilePageLevel").textContent = level ? `İngilizce · ${level}` : "Seviye seçilmedi";
-  if ($("profileDailyPlanTitle")) $("profileDailyPlanTitle").textContent = `${dailyMinutes} dakika: ${dailyPlanTitle}`;
-  if ($("profileDailyPlanCopy")) $("profileDailyPlanCopy").textContent = dailyPlanDescription;
   if ($("profileLevel")) $("profileLevel").textContent = level || "Seçilmedi";
-  if ($("profileLanguage")) $("profileLanguage").textContent = `${flags[language] || flags.en} İngilizce`;
 }
 
 function routeForSection(section) {

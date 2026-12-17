@@ -33,7 +33,7 @@
 .face-edit:hover > svg { color:#cd4c2a; }
 .scoreboard { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:18px 0; }
 .scoreboard > div { display:grid; grid-template-columns:auto 1fr; column-gap:14px; align-items:center; border-radius:17px; background:var(--bg-surface); border:1px solid var(--line); border-bottom-width:3px; padding:17px; }
-.scoreboard svg { width:48px; grid-row:span 2; }
+.scoreboard svg { width:48px; height:48px; grid-row:span 2; }
 .scoreboard strong { font-size:28px; letter-spacing:-.8px; line-height:1.1; }
 .scoreboard small { font-size:13px; color:var(--muted); font-weight:600; }
 #profileView .profile-view-grid { max-width:none; grid-template-columns:minmax(0,1.65fr) minmax(265px,1fr); gap:18px; }
@@ -50,17 +50,36 @@
 #weekCalendar .today { color:var(--green); font-weight:800; }
 #weekCalendar .today b { outline:2px solid var(--green); outline-offset:2px; }
 #weekCalendar .active b { background:var(--primary); color:white; font-size:20px; }
-#profileView .profile-achievement { padding-block:12px; gap:13px; }
-#profileView .achievement-badge { width:44px; height:44px; border-radius:15px; font-size:22px; background:var(--bg-card); }
-#profileView .is-earned .achievement-badge { background:#ffe5a0; }
-#profileView .profile-achievement strong { font-size:16px; }
-#profileView .profile-achievement small,#profileView .achievement-status { font-size:13px; }
-#profileView .achievement-status { white-space:nowrap; }
+.scoreboard > .practice-score { align-content:center; position:relative; }
+.practice-score-value span { color:var(--muted); font-size:14px; font-weight:600; }
+.practice-score-details summary { color:var(--green); cursor:pointer; font-size:13px; font-weight:700; }
+.practice-score-breakdown { position:absolute; z-index:4; top:calc(100% + 6px); right:0; width:min(275px,84cqi); padding:12px 16px; border:1px solid var(--line); border-radius:12px; color:var(--ink); background:var(--bg-surface); box-shadow:0 8px 24px #17233422; }
+.practice-score-breakdown dl { margin:0; }
+.practice-score-breakdown dl > div { display:flex; justify-content:space-between; gap:12px; padding-block:7px; }
+.practice-score-breakdown dl > div + div { border-top:1px solid var(--line); }
+.practice-score-breakdown dd { margin:0; font-weight:800; }
+.practice-score-breakdown small { display:block; }
+#profileView :is(.profile-milestones,.profile-daily-card) .profile-section-heading { align-items:baseline; margin-bottom:14px; }
+#profileView :is(#badgeCount,#profileDailyCount) { border-radius:0; background:none; padding:0; color:var(--muted); font-size:13px; font-weight:700; text-align:right; }
+.profile-milestone-list { list-style:none; padding:0; margin:0; }
+.profile-milestone { display:grid; grid-template-columns:52px minmax(0,1fr); align-items:center; column-gap:14px; padding:13px 0; border-top:1px solid var(--line); }
+.profile-milestone-art { grid-row:span 3; width:52px; height:52px; }
+.profile-milestone:not(.is-earned) .profile-milestone-art { filter:saturate(.75); }
+.profile-milestone:last-child { padding-bottom:0; }
+.profile-milestone-title { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.profile-milestone-title strong { color:var(--ink); font-size:15px; }
+.profile-milestone-title span { color:var(--muted); font-size:13px; text-align:right; }
+.profile-milestone.is-earned .profile-milestone-title span { color:var(--green); font-weight:700; }
+#profileView :is(.profile-milestones,.profile-daily-card) progress { display:block; width:100%; height:6px; margin:9px 0; appearance:none; border:0; border-radius:8px; overflow:hidden; background:var(--bg-card); color:var(--green); }
+#profileView :is(.profile-milestones,.profile-daily-card) progress::-webkit-progress-bar { background:var(--bg-card); }
+#profileView :is(.profile-milestones,.profile-daily-card) progress::-webkit-progress-value { background:var(--green); }
+#profileView :is(.profile-milestones,.profile-daily-card) progress::-moz-progress-bar { background:var(--green); }
+.profile-milestone p,#profileView .profile-daily-card p { color:var(--muted); font-size:13px; margin:0; }
+#profileView .profile-daily-card .profile-action-button { margin-top:14px; text-decoration:none; }
 #profileView .profile-action-button { font-size:14px; padding:12px 14px; border-radius:12px; }
 #profileView .profile-resume-card { background:linear-gradient(128deg,var(--deep),var(--banner-end)); }
 #profileView .profile-resume-card .profile-action-button { background:#ffda80; border:0; box-shadow:0 3px #d79d40; color:#342810; }
-#profileView .profile-resume-card p:not(.eyebrow),#profileView .profile-tip-card p:not(.eyebrow),#profileView .profile-preference { font-size:14px; line-height:1.5; }
-#profileView .profile-tip-card { background:var(--soft); }
+#profileView .profile-resume-card p:not(.eyebrow),#profileView .profile-preference { font-size:14px; line-height:1.5; }
 @container (max-width: 845px) {
   .scoreboard { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; }
   #profileView .profile-view-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
@@ -75,13 +94,14 @@
   .person-banner p { font-size:13px; margin-bottom:10px; }
   .person-meta span { padding:4px 7px; font-size:12px; }
   .scoreboard > div { column-gap:8px; padding:12px 9px; }
-  .scoreboard svg { width:34px; }
+  .scoreboard svg { width:34px; height:34px; }
+  .profile-milestone { grid-template-columns:42px minmax(0,1fr); column-gap:9px; }
+  .profile-milestone-art { width:42px; height:42px; }
   .scoreboard strong { font-size:23px; }
   .scoreboard small { font-size:12px; }
   #profileView .profile-section-card { padding:16px 14px; }
   #profileView h2 { font-size:19px; }
-  #profileView .achievement-status { font-size:11px; }
-  #profileView .profile-achievement { gap:8px; }
+  .practice-score-details summary { font-size:12px; }
   #weekCalendar b { font-size:13px; width:min(30px,8cqi); }
 }
 

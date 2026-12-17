@@ -535,6 +535,9 @@ test("SPRINT 1: Kullanıcı ilerlemesi (Progress) kaydetme ve İstatistik (Stats
   assert.equal(stats.data.accuracy, 50); // 1 tanesi firstTry
   assert.equal(stats.data.currentStreak, 1);
   assert.equal(stats.data.totalPoints, 25); // 2*10 + 1*5 = 25 puan
+  assert.equal(stats.data.completionPoints, 20);
+  assert.equal(stats.data.firstTryBonusPoints, 5);
+  assert.equal(stats.data.longestStreak, 1);
   assert.equal(stats.data.todayCompleted, 2);
   assert.equal(stats.data.week.length, 7);
   assert.equal(new Date(stats.data.week[0].date).getUTCDay(), 1);

@@ -1205,7 +1205,7 @@ async function api(req, res, url) {
 
     const totalCompleted = rows.filter((r) => r.completed).length;
     const totalAttempts  = rows.reduce((acc, r) => acc + (r.attempts || 1), 0);
-    const firstTryCount  = rows.filter((r) => r.first_try).length;
+    const firstTryCount  = rows.filter((r) => r.completed && r.first_try).length;
     const accuracy       = totalCompleted > 0
       ? Math.round((firstTryCount / totalCompleted) * 100)
       : 0;
@@ -1246,8 +1246,19 @@ async function api(req, res, url) {
       checkDate.setDate(checkDate.getDate() - 1);
     }
 
-    // Basit puan: tamamlanan her group 10 puan, ilk denemede 5 bonus
-    const totalPoints = totalCompleted * 10 + firstTryCount * 5;
+    let longestStreak = 0;
+    let consecutiveDays = 0;
+    let previousDay = null;
+    for (const date of [...daySet].sort()) {
+      const day = Date.parse(date);
+      consecutiveDays = day - previousDay === 86_400_000 ? consecutiveDays + 1 : 1;
+      longestStreak = Math.max(longestStreak, consecutiveDays);
+      previousDay = day;
+    }
+
+    const completionPoints = totalCompleted * 10;
+    const firstTryBonusPoints = firstTryCount * 5;
+    const totalPoints = completionPoints + firstTryBonusPoints;
     const lastProgress = [...rows].reverse().find((row) => row.completed) || null;
     const lastClip = lastProgress
       ? catalog().find((clip) => clip.id === lastProgress.clip_id)
@@ -1258,7 +1269,10 @@ async function api(req, res, url) {
       accuracy,
       totalMinutes,
       currentStreak,
+      longestStreak,
       totalPoints,
+      completionPoints,
+      firstTryBonusPoints,
       todayCompleted,
       todayMinutes,
       dailyGoalMinutes,
