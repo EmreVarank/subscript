@@ -63,6 +63,7 @@ const planEntitlements = {
 const entitlementFor = (user) => planEntitlements[!paymentsEnabled || user?.plan === "pro" ? "pro" : "free"];
 const appUrl = process.env.APP_URL || `http://localhost:${port}`;
 const dataDir = join(root, "data");
+const mediaRequestsFile = process.env.MEDIA_REQUESTS_FILE ? resolve(process.env.MEDIA_REQUESTS_FILE) : join(dataDir, "media_requests.json");
 const usersFile = join(dataDir, "users.json");
 const databaseFile = process.env.DATABASE_FILE
   ? resolve(root, process.env.DATABASE_FILE)
@@ -101,6 +102,14 @@ database.exec(`
 
   CREATE TABLE IF NOT EXISTS email_codes (
     user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS account_action_codes (
+    session_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    action TEXT NOT NULL,
     code_hash TEXT NOT NULL,
     expires_at TEXT NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0
@@ -540,6 +549,7 @@ function cleanExpiredAuthRecords() {
   database.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(timestamp);
   database.prepare("DELETE FROM password_resets WHERE expires_at <= ? OR used = 1").run(timestamp);
   database.prepare("DELETE FROM email_verifications WHERE expires_at <= ?").run(timestamp);
+  database.prepare("DELETE FROM account_action_codes WHERE expires_at <= ?").run(timestamp);
 }
 cleanExpiredAuthRecords();
 setInterval(cleanExpiredAuthRecords, 6 * 60 * 60 * 1000).unref();
@@ -554,6 +564,23 @@ function extractToken(req) {
     if (match) return decodeURIComponent(match[1].trim());
   }
   return null;
+}
+
+function verifyAccountAction(req, user, action, body) {
+  if (body.password) {
+    const fullUser = database.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id);
+    return Boolean(fullUser && validPassword(String(body.password), fullUser.password_hash));
+  }
+  const code = String(body.code || "").trim();
+  const sessionHash = tokenHash(extractToken(req));
+  if (!/^\d{6}$/.test(code)) return false;
+  const updated = database.prepare("UPDATE account_action_codes SET attempts = attempts + 1 WHERE session_hash = ? AND user_id = ? AND action = ? AND expires_at > ? AND attempts < 5")
+    .run(sessionHash, user.id, action, now());
+  if (!updated.changes) return false;
+  const record = database.prepare("SELECT code_hash FROM account_action_codes WHERE session_hash = ?").get(sessionHash);
+  if (record.code_hash !== tokenHash(`${sessionHash}:${user.id}:${user.email}:${action}:${code}`)) return false;
+  database.prepare("DELETE FROM account_action_codes WHERE session_hash = ?").run(sessionHash);
+  return true;
 }
 
 function currentUser(req) {
@@ -801,13 +828,30 @@ async function api(req, res, url) {
     return send(res, 200, { success: true });
   }
 
+  if (req.method === "POST" && url.pathname === "/api/profile/action-code") {
+    const user = currentUser(req);
+    if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
+    const action = String((await readBody(req)).action || "");
+    if (!["export", "delete"].includes(action)) return send(res, 400, { error: "Geçersiz işlem." });
+    if (!checkRateLimit(`action-code:${user.id}:${ip}`, 3, 60 * 60_000) || !checkRateLimit(`action-code-user:${user.id}`, 5, 60 * 60_000)) {
+      return send(res, 429, { error: "Çok fazla kod isteği. Lütfen daha sonra tekrar dene." });
+    }
+    const sessionHash = tokenHash(extractToken(req));
+    database.prepare("DELETE FROM account_action_codes WHERE session_hash = ?").run(sessionHash);
+    const code = String(randomInt(0, 1000000)).padStart(6, "0");
+    const label = action === "delete" ? "hesap silme" : "veri dışa aktarma";
+    const result = await sendEmail({ to: user.email, subject: `subscript. — ${label} kodun`, html: `<p>Merhaba ${escapeHtml(user.name)},</p><p>${label} işlemi için kodun: <strong>${code}</strong></p><p>Kod 10 dakika geçerlidir. Bu işlemi sen başlatmadıysan kodu paylaşma.</p>` });
+    if (result.error || result.timeout) return send(res, 503, { error: "Doğrulama e-postası gönderilemedi." });
+    database.prepare("INSERT OR REPLACE INTO account_action_codes (session_hash, user_id, action, code_hash, expires_at) VALUES (?, ?, ?, ?, ?)")
+      .run(sessionHash, user.id, action, tokenHash(`${sessionHash}:${user.id}:${user.email}:${action}:${code}`), new Date(Date.now() + 10 * 60_000).toISOString());
+    return send(res, 200, { success: true, ...(process.env.NODE_ENV === "test" ? { testCode: code } : {}) });
+  }
+
   if (req.method === "POST" && url.pathname === "/api/profile/export") {
     const user = currentUser(req);
     if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
     if (!checkRateLimit(`export:${user.id}:${ip}`, 5, 60_000)) return send(res, 429, { error: "Çok fazla deneme. Lütfen bekle." });
-    const password = String((await readBody(req)).password || "");
-    const fullUser = database.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id);
-    if (!fullUser || !validPassword(password, fullUser.password_hash)) return send(res, 400, { error: "Şifre hatalı." });
+    if (!verifyAccountAction(req, user, "export", await readBody(req))) return send(res, 400, { error: "Doğrulama bilgisi hatalı veya süresi dolmuş." });
     const progress = database.prepare("SELECT clip_id, group_index, completed, first_try, attempts, updated_at FROM user_progress WHERE user_id = ? ORDER BY updated_at DESC").all(user.id);
     return send(res, 200, { exportedAt: now(), profile: publicUser(user), progress });
   }
@@ -816,9 +860,20 @@ async function api(req, res, url) {
     const user = currentUser(req);
     if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
     if (!checkRateLimit(`delete-account:${user.id}:${ip}`, 5, 60_000)) return send(res, 429, { error: "Çok fazla deneme. Lütfen bekle." });
-    const password = String((await readBody(req)).password || "");
-    const fullUser = database.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id);
-    if (!fullUser || !validPassword(password, fullUser.password_hash)) return send(res, 400, { error: "Şifre hatalı." });
+    if (!verifyAccountAction(req, user, "delete", await readBody(req))) return send(res, 400, { error: "Doğrulama bilgisi hatalı veya süresi dolmuş." });
+    if (existsSync(mediaRequestsFile)) {
+      const requests = json(mediaRequestsFile);
+      if (!Array.isArray(requests)) throw new Error("İçerik önerileri geçersiz biçimde.");
+      let changed = false;
+      for (const request of requests) {
+        if (request && request.userId === user.id) {
+          request.userId = null;
+          request.userEmail = null;
+          changed = true;
+        }
+      }
+      if (changed) writeAtomic(mediaRequestsFile, JSON.stringify(requests, null, 2));
+    }
     database.prepare("DELETE FROM users WHERE id = ?").run(user.id);
     return send(res, 204, {}, clearAuthCookieHeader());
   }
@@ -1497,18 +1552,15 @@ async function api(req, res, url) {
       return send(res, 400, { error: "Medya adı 200 karakterden kısa olmalı." });
     }
     if (media) {
-      const requestsFile = join(dataDir, "media_requests.json");
-      let requests = [];
-      try {
-        if (existsSync(requestsFile)) requests = JSON.parse(readFileSync(requestsFile, "utf8"));
-      } catch {}
+      const requests = existsSync(mediaRequestsFile) ? json(mediaRequestsFile) : [];
+      if (!Array.isArray(requests)) throw new Error("İçerik önerileri geçersiz biçimde.");
       requests.push({
         media,
         userId: user?.id || null,
         userEmail: user?.email || null,
         date: new Date().toISOString()
       });
-      writeAtomic(requestsFile, JSON.stringify(requests, null, 2));
+      writeAtomic(mediaRequestsFile, JSON.stringify(requests, null, 2));
     }
     return send(res, 200, { ok: true, saved: media });
   }

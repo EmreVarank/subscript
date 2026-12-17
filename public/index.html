@@ -474,7 +474,7 @@
           <form id="dataForm">
             <h2 id="dataTitle"></h2>
             <p id="dataCopy"></p>
-            <label>Mevcut şifre<input required type="password" autocomplete="current-password" name="password"/></label>
+            <label id="dataCodeLabel" hidden>E-posta doğrulama kodu<input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" name="code"/></label>
             <p id="dataError" role="alert"></p>
             <footer><button type="button" id="cancelData">Vazgeç</button><button type="submit" id="confirmData"></button></footer>
           </form>

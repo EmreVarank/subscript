@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,7 @@ const PORT = 8089;
 const externalBaseUrl = process.env.SUBSCRIPT_TEST_BASE_URL;
 const BASE_URL = externalBaseUrl || `http://localhost:${PORT}`;
 const testDatabaseFile = (externalBaseUrl ? process.env.DATABASE_FILE : null) || join(tmpdir(), `subscript.test.${Date.now()}.${process.pid}.sqlite`);
+const testMediaRequestsFile = join(tmpdir(), `subscript.media.${Date.now()}.${process.pid}.json`);
 
 let serverProcess = null;
 
@@ -31,6 +32,7 @@ test.before(async () => {
         ADMIN_EMAIL: "admin@subscript.local",
         APP_URL: BASE_URL,
         DATABASE_FILE: testDatabaseFile,
+        MEDIA_REQUESTS_FILE: testMediaRequestsFile,
         STRIPE_WEBHOOK_SECRET: "whsec_test_only",
         TRUST_PROXY: "1",
         PAYMENTS_ENABLED: "true",
@@ -58,6 +60,7 @@ test.after(async () => {
   if (serverProcess) {
     serverProcess.kill();
   }
+  try { unlinkSync(testMediaRequestsFile); } catch {}
 });
 
 // Yardımcı İstek Fonksiyonu
@@ -89,6 +92,57 @@ function sessionCookie(response) {
   assert.match(header, /HttpOnly/);
   return header.match(/subscript_token=([^;]+)/)[1];
 }
+
+test("Hesap silinince içerik önerisi kalır, hesap bilgileri silinir", { skip: Boolean(externalBaseUrl) }, async () => {
+  const name = `Silme ${Date.now()}`;
+  const password = "valid-password-123";
+  const registration = await req("/api/auth/register", {
+    method: "POST", headers: { "X-Real-IP": "198.51.100.241" }, body: JSON.stringify({ name, email: `silme_${Date.now()}@test.com`, password })
+  });
+  const cookie = `subscript_token=${sessionCookie(registration)}`;
+  const headers = { Cookie: cookie, Origin: BASE_URL };
+  const suggestion = await req("/api/profile/favorite-media", {
+    method: "POST", headers, body: JSON.stringify({ media: "Test önerisi" })
+  });
+  assert.equal(suggestion.status, 200);
+  const before = JSON.parse(readFileSync(testMediaRequestsFile, "utf8"));
+  assert.equal(before.at(-1).userId, registration.data.user.id);
+  assert.ok(before.at(-1).userEmail);
+  const deleted = await req("/api/profile", { method: "DELETE", headers, body: JSON.stringify({ password }) });
+  assert.equal(deleted.status, 204);
+  const after = JSON.parse(readFileSync(testMediaRequestsFile, "utf8"));
+  assert.equal(after.at(-1).media, "Test önerisi");
+  assert.equal(after.at(-1).userId, null);
+  assert.equal(after.at(-1).userEmail, null);
+});
+
+test("E-posta kodu oturuma ve işleme bağlıdır, yalnızca bir kez kullanılır", async () => {
+  const name = `Kodlu Hesap ${Date.now()}`;
+  const password = `unavailable-${Date.now()}-password`;
+  const registration = await req("/api/auth/register", {
+    method: "POST", headers: { "X-Real-IP": "198.51.100.242" }, body: JSON.stringify({ name, email: `action_${Date.now()}@test.com`, password })
+  });
+  const headers = { Cookie: `subscript_token=${sessionCookie(registration)}`, Origin: BASE_URL };
+  const requested = await req("/api/profile/action-code", { method: "POST", headers, body: JSON.stringify({ action: "export" }) });
+  assert.equal(requested.status, 200);
+  const code = requested.data.testCode;
+  const secondLogin = await req("/api/auth/login", { method: "POST", body: JSON.stringify({ name, password }) });
+  const otherHeaders = { Cookie: `subscript_token=${sessionCookie(secondLogin)}`, Origin: BASE_URL };
+  const otherSession = await req("/api/profile/export", { method: "POST", headers: otherHeaders, body: JSON.stringify({ code }) });
+  assert.equal(otherSession.status, 400);
+  const otherAction = await req("/api/profile", { method: "DELETE", headers, body: JSON.stringify({ code }) });
+  assert.equal(otherAction.status, 400);
+  const wrong = await req("/api/profile/export", { method: "POST", headers, body: JSON.stringify({ code: code === "000000" ? "000001" : "000000" }) });
+  assert.equal(wrong.status, 400);
+  const exported = await req("/api/profile/export", { method: "POST", headers, body: JSON.stringify({ code }) });
+  assert.equal(exported.status, 200);
+  const reused = await req("/api/profile/export", { method: "POST", headers, body: JSON.stringify({ code }) });
+  assert.equal(reused.status, 400);
+  const deleteCode = await req("/api/profile/action-code", { method: "POST", headers, body: JSON.stringify({ action: "delete" }) });
+  assert.equal(deleteCode.status, 200);
+  const deleted = await req("/api/profile", { method: "DELETE", headers, body: JSON.stringify({ code: deleteCode.data.testCode }) });
+  assert.equal(deleted.status, 204);
+});
 
 test("E-posta kodu doğrulanmadan oturum açılamaz", async () => {
   const name = `Kod Test ${Date.now()}`;

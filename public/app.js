@@ -1709,10 +1709,12 @@ function setupAccountActions() {
     $("dataCopy").textContent = deleting
       ? "Hesabın ve tüm ilerlemen kalıcı olarak silinecek. Bu işlemi geri alamazsın."
       : "Hesap ve ilerleme verilerin bir JSON dosyası olarak indirilecek.";
-    submit.textContent = deleting ? "Kalıcı olarak sil" : "İndir";
+    dialog.dataset.step = "request";
+    $("dataCodeLabel").hidden = true;
+    form.elements.code.required = false;
+    submit.textContent = "E-posta kodu gönder";
     $("dataError").textContent = "";
     dialog.showModal();
-    form.elements.password.focus();
   }
   $("deleteAccountBtn").onclick = () => open("delete");
   $("exportDataBtn").onclick = () => open("export");
@@ -1724,8 +1726,18 @@ function setupAccountActions() {
     if (submit.disabled) return;
     submit.disabled = $("cancelData").disabled = true;
     $("dataError").textContent = "";
-    const body = JSON.stringify({ password: form.elements.password.value });
     try {
+      if (dialog.dataset.step === "request") {
+        await apiRequest("/api/profile/action-code", { method: "POST", body: JSON.stringify({ action: dialog.dataset.action }) });
+        dialog.dataset.step = "verify";
+        $("dataCodeLabel").hidden = false;
+        form.elements.code.required = true;
+        $("dataCopy").textContent = "E-posta adresine gönderilen 6 haneli kodu gir.";
+        submit.textContent = dialog.dataset.action === "delete" ? "Kalıcı olarak sil" : "İndir";
+        form.elements.code.focus();
+        return;
+      }
+      const body = JSON.stringify({ code: form.elements.code.value.trim() });
       if (dialog.dataset.action === "delete") {
         await apiRequest("/api/profile", { method: "DELETE", body });
         window.location.replace("/");
