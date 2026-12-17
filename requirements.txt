@@ -1,4 +1,3 @@
 faster-whisper>=1.1.0
-yt-dlp>=2024.1.0
-torch
+yt-dlp[default]>=2026.10.26
 hf_xet

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { connect as tlsConnect } from "node:tls";
 import { connect as netConnect } from "node:net";
 import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
 
 // .env dosyasını oku ve process.env'e yükle (sadece set olmayan key'ler için)
 (function loadEnv() {
@@ -2014,30 +2015,54 @@ async function api(req, res, url) {
       return send(res, 400, { error: "Klip başlığı gereklidir." });
     }
     if (!allowedLevels.has(level)) return send(res, 400, { error: "Geçersiz seviye." });
+    if ([...activeJobs.values()].some((active) => active.status === "processing")) {
+      return send(res, 409, { error: "Başka bir klip işleniyor. Tamamlanmasını bekleyin." });
+    }
 
     const jobId = randomBytes(8).toString("hex");
-    const job = { id: jobId, status: "processing", logs: [], title, url: urlParam, level, createdAt: now() };
+    const job = { id: jobId, status: "processing", stage: "queued", percent: 0, logs: [], title, url: urlParam, level, createdAt: now(), updatedAt: now() };
     activeJobs.set(jobId, job);
 
     // Arka planda Python transcribe.py motorunu başlat
     const pythonCmd = process.env.PYTHON || "python";
-    const py = spawn(pythonCmd, ["scripts/transcribe.py", "--url", urlParam, "--title", title], {
+    const py = spawn(pythonCmd, ["-u", "scripts/transcribe.py", "--url", urlParam, "--title", title, "--model", process.env.WHISPER_MODEL || "base.en"], {
       cwd: root
     });
 
-    py.stdout.on("data", (data) => {
-      const text = data.toString().trim();
-      if (text) job.logs.push(text);
+    const addLog = (line) => {
+      const text = line.trim();
+      if (text) job.logs.push(text.slice(0, 1000));
+      if (job.logs.length > 80) job.logs.shift();
+      job.updatedAt = now();
+    };
+    createInterface({ input: py.stdout }).on("line", (line) => {
+      if (!line.startsWith("SUBSCRIPT_PROGRESS ")) return addLog(line);
+      try {
+        const update = JSON.parse(line.slice("SUBSCRIPT_PROGRESS ".length));
+        if (!["downloading", "loading_model", "transcribing", "building", "saving", "completed"].includes(update.stage)) return;
+        job.stage = update.stage;
+        job.percent = Math.max(0, Math.min(100, Number(update.percent) || 0));
+        job.updatedAt = now();
+      } catch { addLog(line); }
+    });
+    createInterface({ input: py.stderr }).on("line", (line) => {
+      if (line && !line.toLowerCase().includes("warning")) addLog(line);
     });
 
-    py.stderr.on("data", (data) => {
-      const text = data.toString().trim();
-      if (text && !text.includes("warning")) job.logs.push(text);
+    py.on("error", (error) => {
+      job.status = "failed";
+      job.error = error.code === "ENOENT"
+        ? "Transkripsiyon motoru sunucuda bulunamadı. Python kurulumu gerekli."
+        : "Transkripsiyon motoru başlatılamadı.";
+      addLog(job.error);
     });
-
     py.on("close", (code) => {
+      if (job.status === "failed") return;
       if (code === 0) {
         job.status = "completed";
+        job.stage = "completed";
+        job.percent = 100;
+        job.updatedAt = now();
         // Eklenen klibin seviyesini güncelle
         try {
           const clips = catalog();
@@ -2050,7 +2075,8 @@ async function api(req, res, url) {
         } catch {}
       } else {
         job.status = "failed";
-        job.error = `İşlem hata koduyla kapandı: ${code}`;
+        job.error = `Transkripsiyon tamamlanamadı (hata kodu: ${code}). İşlem günlüğünü kontrol edin.`;
+        job.updatedAt = now();
       }
     });
 

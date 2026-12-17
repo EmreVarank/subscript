@@ -976,15 +976,18 @@ let noticeTimer = null;
 function showAppNotice(message, type = "info", action) {
   const notice = $("appNotice");
   if (!notice) return;
-  const isError = type === "error";
-  const isSuccess = type === "success";
-  const icon = isError
-    ? `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>`
-    : `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`;
+  const variant = ["success", "warning", "error"].includes(type) ? type : "info";
+  const icons = {
+    success: '<circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="m8.5 12 2.5 2.5 4.5-5"/>',
+    warning: '<path stroke-linecap="round" stroke-linejoin="round" d="M10.3 4.7 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.7a2 2 0 0 0-3.4 0Z"/><path stroke-linecap="round" d="M12 9v4m0 3h.01"/>',
+    error: '<circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="m9 9 6 6m0-6-6 6"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5m0-8h.01"/>'
+  };
   const toast = document.createElement("div");
-  toast.className = `app-toast app-toast-${isError ? "error" : isSuccess ? "success" : "info"}`;
-  toast.setAttribute("role", isError ? "alert" : "status");
-  toast.innerHTML = `<span class="app-toast-icon">${icon}</span><div class="app-toast-copy"><p>${isError ? "İşlem tamamlanamadı" : isSuccess ? "Tamamlandı" : "Bilgi"}</p><small></small><div class="app-toast-actions"></div></div><button type="button" class="app-toast-dismiss" aria-label="Bildirimi kapat"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg></button>`;
+  toast.className = `app-toast app-toast-${variant}`;
+  toast.setAttribute("role", variant === "error" || variant === "warning" ? "alert" : "status");
+  const titles = { success: "Tamamlandı", warning: "Uyarı", error: "İşlem tamamlanamadı", info: "Bilgi" };
+  toast.innerHTML = `<span class="app-toast-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${icons[variant]}</svg></span><div class="app-toast-copy"><p>${titles[variant]}</p><small></small><div class="app-toast-actions"></div></div><button type="button" class="app-toast-dismiss" aria-label="Bildirimi kapat"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg></button>`;
   toast.querySelector("small").textContent = message;
   const dismiss = () => {
     toast.classList.add("is-hiding");
@@ -1003,7 +1006,7 @@ function showAppNotice(message, type = "info", action) {
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => {
     if (notice.contains(toast)) dismiss();
-  }, 5000);
+  }, variant === "warning" ? 9000 : 5000);
 }
 
 async function apiRequest(path, options = {}) {
@@ -1066,6 +1069,14 @@ async function startTrial() {
   if (globalCatalog.find(c => c.id === clipId)) trialParts = readTrial(clipId);
   if (trialParts.length === 2) return location.replace("/?login&trial");
   document.body.classList.add("trial");
+  document.querySelector(".app-header").after($("appNotice"));
+  document.querySelectorAll("#sideNav [data-section]").forEach((item) => {
+    item.addEventListener("click", () => {
+      if (item.dataset.section !== "learn") {
+        showAppNotice("Bu menüye erişmek için giriş yapman gerekiyor.", "warning");
+      }
+    });
+  });
   await loadClip(clipId);
 }
 
@@ -1613,7 +1624,7 @@ let learnViewLoading = null;
 
 async function loadAdminView() {
   if (adminViewLoaded || adminViewLoading) return adminViewLoading;
-  adminViewLoading = fetch("/admin.html")
+  adminViewLoading = fetch("/admin.html?v=4")
     .then((response) => {
       if (!response.ok) throw new Error("Admin paneli yüklenemedi.");
       return response.text().then((html) => ({ html, finalUrl: response.url }));

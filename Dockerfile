@@ -1,5 +1,5 @@
-# Production Dockerfile for liscript (Node.js 22 Alpine)
-FROM node:22-alpine
+# Production image includes the CPU transcription worker.
+FROM node:22-bookworm-slim
 
 # Güvenlik ve çalışma dizini
 WORKDIR /app
@@ -7,6 +7,15 @@ WORKDIR /app
 # Ortam değişkenleri
 ENV NODE_ENV=production
 ENV PORT=8080
+ENV HF_HOME=/app/data/huggingface
+ENV PATH="/opt/venv/bin:${PATH}"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 python3-venv ffmpeg libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt ./
+RUN python3 -m venv /opt/venv && python -m pip install --no-cache-dir -r requirements.txt
 
 # Bağımlılık dosyalarını kopyala
 COPY package*.json ./
@@ -16,6 +25,10 @@ RUN npm install --omit=dev --ignore-scripts
 
 # Tüm uygulama dosyalarını kopyala
 COPY . .
+
+# Docker sağlık kontrolü ve yayın kontrol betiği bu aracı kullanır.
+RUN apt-get update && apt-get install -y --no-install-recommends wget \
+    && rm -rf /var/lib/apt/lists/*
 
 # Kalıcı veri dizinini oluştur
 RUN mkdir -p /app/data && chown -R node:node /app && chmod -R a+rX /app/public

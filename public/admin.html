@@ -53,7 +53,7 @@
     body .border-indigo-500\/20, body .border-indigo-500\/30 { border-color: rgba(72,116,103,.28) !important; }
     body input, body select { color: #17211d !important; background: #fffdf9 !important; border-color: #d7d0c3 !important; }
   </style>
-  <link rel="stylesheet" href="/admin.css?v=3">
+  <link rel="stylesheet" href="/admin.css?v=4">
   <link rel="stylesheet" href="/theme.css?v=1" />
 </head>
 <body class="admin-page min-h-screen p-6 md:p-10">
@@ -187,13 +187,22 @@
                 <span>Transkripsiyonu başlat</span>
               </button>
             </form>
-            <!-- Canlı İlerleme Konsolu -->
+            <!-- Gerçek işlem aşamaları sunucudan güncellenir. -->
             <div id="aiConsoleBox" class="hidden">
-              <div>
+              <div class="adm-job-heading">
                 <span id="aiJobStatus">İşleniyor…</span>
                 <span id="aiJobId"></span>
               </div>
-              <div id="aiLogs"></div>
+              <ol class="adm-job-stages" id="aiStages" aria-label="Transkripsiyon aşamaları">
+                <li data-stage="queued">İstek alındı</li>
+                <li data-stage="downloading">Video sesi indiriliyor</li>
+                <li data-stage="loading_model">Whisper modeli hazırlanıyor</li>
+                <li data-stage="transcribing">Ses metne çevriliyor</li>
+                <li data-stage="building">Cümleler ve boşluklar hazırlanıyor</li>
+                <li data-stage="saving">Klip kitaplığa kaydediliyor</li>
+              </ol>
+              <p id="aiStageNote" role="status" aria-live="polite"></p>
+              <details id="aiLogDetails" hidden><summary>Teknik ayrıntılar</summary><div id="aiLogs"></div></details>
             </div>
           </div>
         </div>
@@ -317,7 +326,11 @@
         }
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "İstek başarısız");
+      if (!res.ok) {
+        const error = new Error(data.error || "İstek başarısız");
+        error.status = res.status;
+        throw error;
+      }
       return data;
     }
 
@@ -558,68 +571,94 @@
       }
     }
 
-    // AI Transcribe Submit
-    document.getElementById("aiTranscribeForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const btn = document.getElementById("aiSubmitBtn");
-      const box = document.getElementById("aiConsoleBox");
-      const statusEl = document.getElementById("aiJobStatus");
-      const jobIdEl = document.getElementById("aiJobId");
-      const logsEl = document.getElementById("aiLogs");
+    const transcribeStages = ["queued", "downloading", "loading_model", "transcribing", "building", "saving"];
+    const transcribeNotes = {
+      queued: "İstek alındı, işlem başlatılıyor.",
+      downloading: "Videonun ses dosyası indiriliyor.",
+      loading_model: "Whisper modeli hazırlanıyor. İlk kullanımda model indirildiği için bu aşama uzun sürebilir.",
+      transcribing: "Konuşma metne çevriliyor. Video uzunluğuna göre birkaç dakika sürebilir.",
+      building: "Cümleler ve eksik kelimeler hazırlanıyor.",
+      saving: "Klip dosyaları kitaplığa kaydediliyor."
+    };
+    let transcribePollTimer;
 
-      const url = document.getElementById("aiUrl").value.trim();
-      const title = document.getElementById("aiTitle").value.trim();
-      const level = document.getElementById("aiLevel").value;
+    function renderTranscribeJob(job) {
+      const box = adminEl("aiConsoleBox");
+      box.classList.remove("hidden");
+      box.dataset.status = job.status;
+      const current = transcribeStages.indexOf(job.stage);
+      box.querySelectorAll("#aiStages li").forEach((item, index) => {
+        item.dataset.state = job.status === "completed" || index < current ? "done"
+          : index === current ? job.status === "failed" ? "failed" : "active" : "pending";
+      });
+      const label = box.querySelector(`#aiStages li[data-stage="${job.stage}"]`)?.textContent || "İşlem";
+      adminEl("aiJobStatus").textContent = job.status === "completed" ? "Klip eklendi"
+        : job.status === "failed" ? "İşlem başarısız" : label;
+      adminEl("aiJobId").textContent = job.id ? `İş ID: ${job.id}` : "";
+      const percent = job.stage === "transcribing" && job.percent > 0 ? ` Sesin %${job.percent} kadarı çözümlendi.` : "";
+      const elapsed = job.createdAt ? Math.max(0, Math.floor((Date.now() - Date.parse(job.createdAt)) / 1000)) : 0;
+      const elapsedText = Number.isFinite(elapsed) && elapsed > 0 ? ` Geçen süre: ${Math.floor(elapsed / 60)} dk ${elapsed % 60} sn.` : "";
+      adminEl("aiStageNote").textContent = job.status === "failed" ? job.error || "İşlem tamamlanamadı. Teknik ayrıntıları kontrol edin."
+        : job.status === "completed" ? "Klip kitaplığa eklendi." : `${transcribeNotes[job.stage] || transcribeNotes.queued}${percent}${elapsedText}`;
+      const details = adminEl("aiLogDetails");
+      const logs = adminEl("aiLogs");
+      const lines = Array.isArray(job.logs) ? job.logs : [];
+      details.hidden = lines.length === 0;
+      if (job.status === "failed" && lines.length) details.open = true;
+      logs.replaceChildren(...lines.map((line) => {
+        const row = document.createElement("div");
+        row.textContent = `› ${line}`;
+        return row;
+      }));
+    }
 
+    function finishTranscribeJob() {
+      clearTimeout(transcribePollTimer);
+      adminEl("aiSubmitBtn").disabled = false;
+      adminEl("aiSubmitBtn").textContent = "Transkripsiyonu başlat";
+      try { sessionStorage.removeItem("adminTranscribeJobId"); } catch {}
+    }
+
+    async function pollTranscribeJob(jobId) {
       try {
-        btn.disabled = true;
-        btn.innerHTML = `<span class="animate-spin">⏳</span> Başlatılıyor…`;
-        box.classList.remove("hidden");
-        logsEl.innerHTML = `<div class="text-slate-400">Sunucuya istek iletiliyor…</div>`;
+        const job = await adminRequest(`/api/admin/jobs/${encodeURIComponent(jobId)}`);
+        renderTranscribeJob(job);
+        if (job.status === "completed" || job.status === "failed") {
+          finishTranscribeJob();
+          if (job.status === "completed") loadOverview();
+          return;
+        }
+      } catch (error) {
+        if (error.status === 404 || error.status === 403) {
+          renderTranscribeJob({ id: jobId, status: "failed", stage: "queued", error: "İş kaydı bulunamadı. Sunucu yeniden başlamış olabilir; işlemi tekrar başlatın." });
+          finishTranscribeJob();
+          return;
+        }
+        adminEl("aiJobStatus").textContent = "Bağlantı yeniden deneniyor…";
+        adminEl("aiStageNote").textContent = "Sunucudan yeni durum alınamadı. Birkaç saniye sonra tekrar denenecek.";
+      }
+      transcribePollTimer = setTimeout(() => pollTranscribeJob(jobId), 2000);
+    }
 
-        const res = await adminRequest("/api/admin/transcribe", {
-          method: "POST",
-          body: JSON.stringify({ url, title, level })
+    document.getElementById("aiTranscribeForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = adminEl("aiSubmitBtn");
+      const url = adminEl("aiUrl").value.trim();
+      const title = adminEl("aiTitle").value.trim();
+      const level = adminEl("aiLevel").value;
+      clearTimeout(transcribePollTimer);
+      button.disabled = true;
+      button.textContent = "Başlatılıyor…";
+      renderTranscribeJob({ status: "processing", stage: "queued" });
+      try {
+        const result = await adminRequest("/api/admin/transcribe", {
+          method: "POST", body: JSON.stringify({ url, title, level })
         });
-
-        jobIdEl.textContent = `İş ID: ${res.jobId}`;
-        statusEl.textContent = "AI Çalışıyor (Whisper)…";
-
-        // Periyodik durum kontrolü
-        const interval = setInterval(async () => {
-          try {
-            const job = await adminRequest(`/api/admin/jobs/${res.jobId}`);
-            if (job.logs && job.logs.length) {
-              logsEl.innerHTML = job.logs.map(l => `<div>› ${adminEscapeHtml(l)}</div>`).join("");
-              logsEl.scrollTop = logsEl.scrollHeight;
-            }
-
-            if (job.status === "completed") {
-              clearInterval(interval);
-              statusEl.className = "font-bold text-emerald-400";
-              statusEl.textContent = "✓ Başarıyla Tamamlandı!";
-              btn.disabled = false;
-              btn.innerHTML = "Transkripsiyonu başlat";
-              loadOverview();
-            } else if (job.status === "failed") {
-              clearInterval(interval);
-              statusEl.className = "font-bold text-rose-400";
-              statusEl.textContent = "✕ İşlem Başarısız";
-              logsEl.innerHTML += `<div class="text-rose-400 font-bold mt-2">Hata: ${adminEscapeHtml(job.error || "Bilinmeyen hata")}</div>`;
-              btn.disabled = false;
-              btn.innerHTML = "Transkripsiyonu başlat";
-            }
-          } catch (err) {
-            clearInterval(interval);
-            btn.disabled = false;
-            btn.innerHTML = "Transkripsiyonu başlat";
-          }
-        }, 1500);
-
-      } catch (err) {
-        alert("Transkripsiyon başlatılamadı: " + err.message);
-        btn.disabled = false;
-        btn.innerHTML = "Transkripsiyonu başlat";
+        try { sessionStorage.setItem("adminTranscribeJobId", result.jobId); } catch {}
+        pollTranscribeJob(result.jobId);
+      } catch (error) {
+        renderTranscribeJob({ status: "failed", stage: "queued", error: error.message });
+        finishTranscribeJob();
       }
     });
 
@@ -659,8 +698,20 @@
       }
     });
 
+    let transcribeResumed = false;
     window.initAdminPanel = function () {
       document.getElementById("refreshBtn").addEventListener("click", loadOverview);
+      if (!transcribeResumed) {
+        transcribeResumed = true;
+        try {
+          const jobId = sessionStorage.getItem("adminTranscribeJobId");
+          if (jobId) {
+            adminEl("aiSubmitBtn").disabled = true;
+            renderTranscribeJob({ id: jobId, status: "processing", stage: "queued" });
+            pollTranscribeJob(jobId);
+          }
+        } catch {}
+      }
       return loadOverview();
     };
     if (document.querySelector("main.admin-content")) window.initAdminPanel();

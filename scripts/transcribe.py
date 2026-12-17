@@ -39,6 +39,11 @@ CLIPS_DIR = CONTENT_DIR / "clips"
 CATALOG_PATH = CONTENT_DIR / "clips.json"
 
 
+def report(stage: str, percent: int = 0) -> None:
+    """Emit a machine-readable progress line for the admin panel."""
+    print("SUBSCRIPT_PROGRESS " + json.dumps({"stage": stage, "percent": percent}), flush=True)
+
+
 # ─── YouTube helpers ──────────────────────────────────────────────────────────
 
 def extract_youtube_id(url: str) -> str:
@@ -67,6 +72,7 @@ def download_audio(url: str, out_dir: Path) -> Path:
             # Prefer m4a; fall back to webm or whatever is available.
             # No --extract-audio so ffmpeg is NOT required for this step.
             "--format", "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio",
+            "--js-runtimes", "node",
             "--no-playlist",
             "-o", out_template,
             url,
@@ -251,8 +257,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--model",
-        default="distil-large-v3",
-        help="faster-whisper model name (default: distil-large-v3)",
+        default="base.en",
+        help="faster-whisper model name (default: base.en)",
     )
     parser.add_argument(
         "--device",
@@ -273,12 +279,12 @@ def main() -> None:
     CLIPS_DIR.mkdir(parents=True, exist_ok=True)
 
     # ── 1. Download audio ────────────────────────────────────────────────────
-    print(f"\n[1/4] Downloading audio …")
+    report("downloading")
     with tempfile.TemporaryDirectory() as tmp:
         audio_path = download_audio(args.url, Path(tmp))
 
         # ── 2. Transcribe ────────────────────────────────────────────────────
-        print(f"[2/4] Transcribing with faster-whisper ({args.model}) …")
+        report("loading_model")
         from faster_whisper import WhisperModel  # imported here to keep startup fast
 
         device = "cuda" if args.device == "auto" else args.device
@@ -292,6 +298,7 @@ def main() -> None:
         compute_type = "float16" if device == "cuda" else "int8"
         model = WhisperModel(args.model, device=device, compute_type=compute_type)
 
+        report("transcribing")
         raw_segments, info = model.transcribe(
             str(audio_path),
             language="en",
@@ -302,23 +309,30 @@ def main() -> None:
             condition_on_previous_text=False,
         )
 
-        words = [
-            {"text": word.word, "start": word.start, "end": word.end}
-            for segment in raw_segments
-            for word in (segment.words or [])
-            if word.start is not None and word.end is not None
-        ]
+        words = []
+        last_percent = 0
+        for segment in raw_segments:
+            words.extend(
+                {"text": word.word, "start": word.start, "end": word.end}
+                for word in (segment.words or [])
+                if word.start is not None and word.end is not None
+            )
+            percent = min(99, round(segment.end / info.duration * 100)) if info.duration else 0
+            if percent >= last_percent + 5:
+                report("transcribing", percent)
+                last_percent = percent
 
     if not words:
         raise SystemExit("No speech detected in this video.")
 
     # ── 3. Build exercise data ───────────────────────────────────────────────
-    print(f"[3/4] Building sentences and groups …")
+    report("building")
     sentences = words_to_sentences(words)
     groups = group_sentences(sentences, args.sentences_per_group)
     duration = round(max(w["end"] for w in words), 2)
 
     # Save plain-text transcript
+    report("saving")
     txt_path = CLIPS_DIR / f"{slug}.txt"
     txt_path.write_text(
         "\n".join(s["text"] for s in sentences), encoding="utf-8"
@@ -358,6 +372,7 @@ def main() -> None:
     save_catalog(catalog)
 
     # ── Summary ──────────────────────────────────────────────────────────────
+    report("completed", 100)
     print(f"\n[OK] Transcript : {txt_path}")
     print(f"[OK] Data       : {json_path}")
     print(f"[OK] Catalog    : {CATALOG_PATH}")
