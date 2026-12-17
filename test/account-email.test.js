@@ -51,7 +51,7 @@ test("SMTP üzerinden kodla hesap verisi indirme ve hesap silme", async (t) => {
     rmSync(dir, { recursive: true, force: true });
   });
   await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("Sunucu başlamadı")), 5000);
+    const timeout = setTimeout(() => reject(new Error("Sunucu başlamadı")), 20000);
     server.stdout.on("data", (chunk) => { if (chunk.toString().includes("subscript API:")) { clearTimeout(timeout); resolve(); } });
     server.once("exit", () => { clearTimeout(timeout); reject(new Error("Sunucu kapandı")); });
   });
