@@ -54,10 +54,15 @@ body.dark-theme #settingsView { --danger:#ff9e95; }
 #settingsView button:disabled { opacity:.6; cursor:wait; }
 #settingsView .prefs-save { color:#fff; background:var(--primary); border-color:var(--primary); box-shadow:0 3px var(--deep); justify-self:start; }
 #settingsView .prefs-save:hover { background:var(--deep); }
-#settingsView .danger-row { border-color:color-mix(in srgb,var(--danger) 30%,var(--line)); }
-#settingsView :is(#deleteAccountBtn,#settingsLogout) { color:var(--danger); }
-#settingsView #deleteAccountBtn { border-color:color-mix(in srgb,var(--danger) 38%,transparent); box-shadow:none; }
-#settingsView :is(#deleteAccountBtn,#settingsLogout):hover { background:color-mix(in srgb,var(--danger) 9%,var(--bg-surface)); border-color:var(--danger); }
+#settingsView #settingsLogout { color:var(--danger); }
+#settingsView #settingsLogout:hover { background:color-mix(in srgb,var(--danger) 9%,var(--bg-surface)); border-color:var(--danger); }
+#settingsView .settings-delete-action { display:flex; justify-content:flex-end; padding:0 6px; }
+#settingsView .settings-delete-action #deleteAccountBtn {
+  min-height:36px; padding:5px 2px; border:0; border-radius:0; background:transparent;
+  box-shadow:none; color:var(--danger); font-size:12px; font-weight:600; text-decoration:underline; text-underline-offset:3px;
+}
+#settingsView .settings-delete-action #deleteAccountBtn:hover { background:transparent; color:var(--ink); }
+#settingsView .settings-delete-action #deleteAccountBtn:active { transform:none; }
 #settingsView #verificationStatus.verified { color:var(--green); font-weight:700; }
 .plan-panel { background:var(--wash); border-color:color-mix(in srgb,var(--green) 25%,var(--line)); }
 .plan-panel svg { width:50px; flex:none; transform:rotate(-12deg); }
@@ -124,5 +129,4 @@ body:has(#dataAction[open]) { overflow:hidden; }
   #resendVerificationBtn { flex-basis:100%; }
   #settingsView h2 { font-size:19px; }
   #settingsView small { font-size:13px; }
-  #settingsView .danger-row { display:grid; }
 }

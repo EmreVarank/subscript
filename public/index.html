@@ -14,7 +14,7 @@
     <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
     <link rel="stylesheet" href="/admin.css?v=4" />
     <link rel="stylesheet" href="/profile.css?v=4" />
-    <link rel="stylesheet" href="/settings.css?v=3" />
+    <link rel="stylesheet" href="/settings.css?v=4" />
     <link rel="stylesheet" href="/theme.css?v=1" />
   </head>
   <body class="app-page">
@@ -395,10 +395,6 @@
                 <button type="button" id="exportDataBtn">Dışa aktar</button>
               </div>
             </div>
-            <div class="prefs-card prefs-row danger-row">
-              <div><strong>Hesabı sil</strong><small>Hesabın ve tüm ilerlemen kalıcı olarak silinir.</small></div>
-              <button type="button" id="deleteAccountBtn">Hesabımı sil</button>
-            </div>
           </section>
 
           <section class="settings-page" data-settings-page="profile" hidden aria-label="Profil">
@@ -423,6 +419,9 @@
                 <p id="settingsPassMsg" class="wide" role="status"></p>
                 <button type="submit" class="prefs-save">Şifreyi güncelle</button>
               </form>
+            </div>
+            <div class="settings-delete-action">
+              <button type="button" id="deleteAccountBtn">Hesabımı sil</button>
             </div>
           </section>
 
