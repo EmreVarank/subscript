@@ -872,11 +872,24 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
     });
     adminToken = sessionCookie(regAdmin);
   }
+  // Misafir sayfa açılışları kaydedilir, eski IP kayıtları silinir.
+  const visitHeaders = { "X-Real-IP": "198.51.100.91" };
+  await fetch(BASE_URL + "/", { headers: visitHeaders });
+  await fetch(BASE_URL + "/ogren", { headers: visitHeaders });
+  const { DatabaseSync } = await import("node:sqlite");
+  const visitorDb = new DatabaseSync(testDatabaseFile);
+  visitorDb.prepare("INSERT INTO visitor_entries(ip, visited_at) VALUES (?, ?)").run("198.51.100.92", new Date(Date.now() - 31 * 86400000).toISOString());
+  visitorDb.close();
   // Admin overview başarılı dönmeli
   const overview = await req("/api/admin/overview", {
     headers: { Authorization: `Bearer ${adminToken}` }
   });
   assert.equal(overview.status, 200);
+  assert.ok(overview.data.visitsToday >= 2);
+  assert.ok(overview.data.visitsAll >= 2);
+  assert.ok(overview.data.uniqueVisitors30Days >= 1);
+  assert.ok(overview.data.recentVisits.some(visit => visit.ip === "198.51.100.91"));
+  assert.ok(!overview.data.recentVisits.some(visit => visit.ip === "198.51.100.92"));
   assert.ok(overview.data.totalUsers > 0);
   const days = overview.data.registrations;
   assert.equal(days.length, 7);

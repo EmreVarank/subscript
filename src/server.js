@@ -1,5 +1,6 @@
 // ─── Config & .env Yükleyici ──────────────────────────────────────────────────
 import { createServer } from "node:http";
+import { isIP } from "node:net";
 import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
@@ -140,6 +141,17 @@ database.exec(`
     clip_id TEXT NOT NULL,
     revision INTEGER NOT NULL,
     PRIMARY KEY (user_id, clip_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS visitor_entries (
+    id INTEGER PRIMARY KEY,
+    ip TEXT NOT NULL,
+    visited_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS visitor_entries_time ON visitor_entries(visited_at);
+  CREATE TABLE IF NOT EXISTS visitor_daily_counts (
+    day TEXT PRIMARY KEY,
+    visits INTEGER NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS rate_limits (
@@ -550,6 +562,7 @@ function cleanExpiredAuthRecords() {
   database.prepare("DELETE FROM password_resets WHERE expires_at <= ? OR used = 1").run(timestamp);
   database.prepare("DELETE FROM email_verifications WHERE expires_at <= ?").run(timestamp);
   database.prepare("DELETE FROM account_action_codes WHERE expires_at <= ?").run(timestamp);
+  database.prepare("DELETE FROM visitor_entries WHERE visited_at <= ?").run(new Date(Date.now() - 30 * 86400_000).toISOString());
 }
 cleanExpiredAuthRecords();
 setInterval(cleanExpiredAuthRecords, 6 * 60 * 60 * 1000).unref();
@@ -1688,6 +1701,12 @@ async function api(req, res, url) {
     if (!isAdmin(user)) {
       return send(res, 403, { error: "Yetkisiz erişim." });
     }
+    database.prepare("DELETE FROM visitor_entries WHERE visited_at <= ?").run(new Date(Date.now() - 30 * 86400_000).toISOString());
+    const uniqueVisitors30Days = database.prepare("SELECT COUNT(DISTINCT ip) AS count FROM visitor_entries").get().count;
+    const uniqueVisitorsToday = database.prepare("SELECT COUNT(DISTINCT ip) AS count FROM visitor_entries WHERE visited_at >= ?").get(new Date(new Date(applicationDate() + "T00:00:00+03:00").getTime()).toISOString()).count;
+    const visitsToday = database.prepare("SELECT visits FROM visitor_daily_counts WHERE day = ?").get(applicationDate())?.visits || 0;
+    const visitsAll = database.prepare("SELECT COALESCE(SUM(visits), 0) AS total FROM visitor_daily_counts").get().total;
+    const recentVisits = database.prepare("SELECT ip, visited_at FROM visitor_entries ORDER BY visited_at DESC LIMIT 100").all();
     const totalUsers = database.prepare("SELECT COUNT(*) AS count FROM users").get().count;
     const verifiedUsers = database.prepare("SELECT COUNT(*) AS count FROM users WHERE email_verified = 1").get().count;
     const totalProgress = database.prepare("SELECT COUNT(*) AS count FROM user_progress WHERE completed = 1").get().count;
@@ -1710,6 +1729,11 @@ async function api(req, res, url) {
     ).all();
 
     return send(res, 200, {
+      uniqueVisitorsToday,
+      uniqueVisitors30Days,
+      visitsToday,
+      visitsAll,
+      recentVisits,
       totalUsers,
       registrations,
       verifiedUsers,
@@ -2345,6 +2369,21 @@ createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/healthz") {
       database.prepare("SELECT 1").get();
       return send(res, 200, { status: "ok" });
+    }
+    const pageEntry = req.method === "GET" && ["/", "/dene", "/ogren", "/profil"].includes(url.pathname);
+    if (pageEntry) {
+      const rawIp = getClientIp(req).replace(/^::ffff:/, "");
+      if (isIP(rawIp)) {
+        try {
+          database.exec("BEGIN");
+          database.prepare("INSERT INTO visitor_entries (ip, visited_at) VALUES (?, ?)").run(rawIp, now());
+          database.prepare("INSERT INTO visitor_daily_counts (day, visits) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET visits = visits + 1").run(applicationDate());
+          database.exec("COMMIT");
+        } catch (error) {
+          try { database.exec("ROLLBACK"); } catch {}
+          console.error("Ziyaret kaydı yapılamadı:", error.message);
+        }
+      }
     }
     if (url.pathname.startsWith("/api/")) await api(req, res, url);
     else staticFile(req, res, url);
