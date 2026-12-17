@@ -888,8 +888,31 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
   assert.ok(overview.data.visitsToday >= 2);
   assert.ok(overview.data.visitsAll >= 2);
   assert.ok(overview.data.uniqueVisitors30Days >= 1);
-  assert.ok(overview.data.recentVisits.some(visit => visit.ip === "198.51.100.91"));
-  assert.ok(!overview.data.recentVisits.some(visit => visit.ip === "198.51.100.92"));
+  const visitorDbCheck = new DatabaseSync(testDatabaseFile);
+  const insertVisit = visitorDbCheck.prepare("INSERT INTO visitor_entries(ip, visited_at) VALUES (?, ?)");
+  const anchor = Date.now() - 4 * 3600_000;
+  for (const minutes of [0, 10, 59, 60, 70, 120]) {
+    insertVisit.run("198.51.100.93", new Date(anchor + minutes * 60_000).toISOString());
+  }
+  for (let i = 1; i <= 25; i++) {
+    insertVisit.run(`203.0.113.${i}`, new Date(anchor + i * 1000).toISOString());
+  }
+  visitorDbCheck.close();
+  const deniedVisits = await req("/api/admin/visitors", { headers: { Authorization: `Bearer ${normalToken}` } });
+  assert.equal(deniedVisits.status, 403);
+  const firstPage = await req("/api/admin/visitors?page=1", { headers: { Authorization: `Bearer ${adminToken}` } });
+  assert.equal(firstPage.status, 200);
+  assert.equal(firstPage.data.visits.length, 20);
+  assert.ok(firstPage.data.pages >= 2);
+  const allVisits = [];
+  for (let page = 1; page <= firstPage.data.pages; page++) {
+    const result = await req(`/api/admin/visitors?page=${page}`, { headers: { Authorization: `Bearer ${adminToken}` } });
+    assert.ok(result.data.visits.length <= 20);
+    allVisits.push(...result.data.visits);
+  }
+  assert.equal(allVisits.filter(v => v.ip === "198.51.100.93").length, 3);
+  assert.equal(allVisits.filter(v => v.ip === "198.51.100.91").length, 1);
+  assert.ok(!allVisits.some(v => v.ip === "198.51.100.92"));
   assert.ok(overview.data.totalUsers > 0);
   const days = overview.data.registrations;
   assert.equal(days.length, 7);

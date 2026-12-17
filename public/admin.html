@@ -86,15 +86,6 @@
         <article><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3z M10 9l5 3-5 3z"/></svg></i><span>Yayındaki klip</span><strong id="statClipCount">—</strong><small id="hintClipCount">Toplam süre</small></article></div>
       <div class="adm-insights">
         <article class="adm-card">
-          <h2>Site ziyaretleri</h2>
-          <p>Sayfa açılışları · Aynı kişi birden fazla sayılabilir.</p>
-          <p id="visitorUnique">Yükleniyor…</p><p>Tekil sayı IP adresine göre yaklaşık hesaplanır.</p><p id="visitorSummary">Yükleniyor…</p>
-          <p>Son 100 kayıt · IP adresleri 30 gün tutulur.</p>
-          <div><table><thead><tr><th>IP adresi</th><th>Zaman</th></tr></thead><tbody id="recentVisitors"></tbody></table></div>
-        </article>
-      </div>
-      <div class="adm-insights">
-        <article class="adm-card">
           <h2>Yeni kayıtlar</h2><p id="weeklyTotal">Son 7 gün</p>
           <div id="admWeek"></div>
         </article>
@@ -126,6 +117,20 @@
         </table>
       </div>
     </div>
+
+      <div class="adm-card adm-recent visitor-card">
+        <h2>Site ziyaretleri</h2>
+        <p id="visitorUnique">Yükleniyor…</p>
+        <p>Tekil sayı IP adresine göre yaklaşık hesaplanır.</p>
+        <p id="visitorSummary">Yükleniyor…</p>
+        <p>Aynı IP için bir saat içindeki ziyaretler tek satırda gösterilir. IP kayıtları 30 gün tutulur.</p>
+        <div class="visitor-table-wrap"><table><thead><tr><th>IP adresi</th><th>Zaman</th></tr></thead><tbody id="recentVisitors"></tbody></table></div>
+        <div class="visitor-pagination">
+          <button type="button" id="visitorsPrev" aria-label="Önceki sayfa">←</button>
+          <span id="visitorsPage" aria-live="polite">1 / 1</span>
+          <button type="button" id="visitorsNext" aria-label="Sonraki sayfa">→</button>
+        </div>
+      </div>
 
     </section>
     <section data-admin-page="1" class="admin-catalog" hidden>
@@ -409,6 +414,28 @@
       }).join("");
     }
 
+    let visitorPage = 1;
+    async function loadVisitors(page) {
+      const previousButton = adminEl("visitorsPrev");
+      const nextButton = adminEl("visitorsNext");
+      previousButton.disabled = nextButton.disabled = true;
+      try {
+        const data = await adminRequest(`/api/admin/visitors?page=${page}`);
+        visitorPage = data.page;
+        adminEl("visitorsPage").textContent = `${data.page} / ${data.pages}`;
+        adminEl("recentVisitors").innerHTML = data.visits.length
+          ? data.visits.map(v => `<tr><td>${adminEscapeHtml(v.ip)}</td><td>${adminEscapeHtml(new Date(v.visited_at).toLocaleString("tr-TR", {timeZone:"Europe/Istanbul"}))}</td></tr>`).join("")
+          : '<tr><td colspan="2">Henüz kayıt yok.</td></tr>';
+        previousButton.disabled = data.page <= 1;
+        nextButton.disabled = data.page >= data.pages;
+      } catch (error) {
+        adminEl("recentVisitors").innerHTML = '<tr><td colspan="2">Ziyaretler yüklenemedi.</td></tr>';
+        throw error;
+      }
+    }
+    adminEl("visitorsPrev").onclick = () => loadVisitors(visitorPage - 1).catch(() => {});
+    adminEl("visitorsNext").onclick = () => loadVisitors(visitorPage + 1).catch(() => {});
+
     async function loadOverview() {
       const alertEl = adminEl("authAlert");
       adminEl("refreshBtn").disabled = true;
@@ -418,9 +445,7 @@
         adminClips = data.clips.map(c => ({...c, level:c.level || "B1"}));
         adminEl("visitorUnique").textContent = `Bugün yaklaşık ${data.uniqueVisitorsToday} · Son 30 gün yaklaşık ${data.uniqueVisitors30Days} tekil IP`;
         adminEl("visitorSummary").textContent = `Bugün ${data.visitsToday} · Toplam ${data.visitsAll} sayfa açılışı`;
-        adminEl("recentVisitors").innerHTML = data.recentVisits.length
-          ? data.recentVisits.map(v => `<tr><td>${adminEscapeHtml(v.ip)}</td><td>${adminEscapeHtml(new Date(v.visited_at).toLocaleString("tr-TR", {timeZone:"Europe/Istanbul"}))}</td></tr>`).join("")
-          : '<tr><td colspan="2">Henüz kayıt yok.</td></tr>';
+        await loadVisitors(visitorPage);
         adminEl("statTotalUsers").textContent = data.totalUsers;
         adminEl("statVerifiedUsers").textContent = data.totalUsers ? "%" + Math.round(100*data.verifiedUsers/data.totalUsers) : "—";
         adminEl("hintVerifiedUsers").textContent = data.verifiedUsers + " onaylı e-posta";

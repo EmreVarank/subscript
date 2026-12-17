@@ -170,3 +170,11 @@
   .admin-metrics span { font-size:13px; }
   .adm-cover { width:38px; }
 }
+
+
+.visitor-card { margin-top: 24px; }
+.visitor-table-wrap { overflow-x: auto; }
+.visitor-pagination { display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:16px; }
+.visitor-pagination button { min-width:40px; min-height:38px; border:1px solid var(--line, #cbd5e1); border-radius:8px; background:var(--bg-surface, #fff); color:inherit; cursor:pointer; }
+.visitor-pagination button:disabled { opacity:.4; cursor:default; }
+.visitor-pagination span { min-width:4em; text-align:center; }

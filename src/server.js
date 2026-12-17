@@ -1706,7 +1706,7 @@ async function api(req, res, url) {
     const uniqueVisitorsToday = database.prepare("SELECT COUNT(DISTINCT ip) AS count FROM visitor_entries WHERE visited_at >= ?").get(new Date(new Date(applicationDate() + "T00:00:00+03:00").getTime()).toISOString()).count;
     const visitsToday = database.prepare("SELECT visits FROM visitor_daily_counts WHERE day = ?").get(applicationDate())?.visits || 0;
     const visitsAll = database.prepare("SELECT COALESCE(SUM(visits), 0) AS total FROM visitor_daily_counts").get().total;
-    const recentVisits = database.prepare("SELECT ip, visited_at FROM visitor_entries ORDER BY visited_at DESC LIMIT 100").all();
+
     const totalUsers = database.prepare("SELECT COUNT(*) AS count FROM users").get().count;
     const verifiedUsers = database.prepare("SELECT COUNT(*) AS count FROM users WHERE email_verified = 1").get().count;
     const totalProgress = database.prepare("SELECT COUNT(*) AS count FROM user_progress WHERE completed = 1").get().count;
@@ -1733,7 +1733,6 @@ async function api(req, res, url) {
       uniqueVisitors30Days,
       visitsToday,
       visitsAll,
-      recentVisits,
       totalUsers,
       registrations,
       verifiedUsers,
@@ -1742,6 +1741,29 @@ async function api(req, res, url) {
       clips,
       recentUsers
     });
+  }
+
+  // Kayıtların 30 günlük tamamını, IP başına bir saatlik aralıklarla sayfala.
+  if (req.method === "GET" && url.pathname === "/api/admin/visitors") {
+    const user = currentUser(req);
+    if (!isAdmin(user)) return send(res, 403, { error: "Yetkisiz erişim." });
+    const pageValue = url.searchParams.get("page") || "1";
+    if (!/^[1-9]\d{0,6}$/.test(pageValue)) return send(res, 400, { error: "Geçersiz sayfa." });
+    const page = Number(pageValue);
+    const cutoff = new Date(Date.now() - 30 * 86400_000).toISOString();
+    const previous = new Map();
+    const grouped = [];
+    for (const entry of database.prepare("SELECT ip, visited_at FROM visitor_entries WHERE visited_at > ? ORDER BY visited_at ASC, id ASC").iterate(cutoff)) {
+      const time = Date.parse(entry.visited_at);
+      if (!previous.has(entry.ip) || time - previous.get(entry.ip) >= 3600_000) {
+        previous.set(entry.ip, time);
+        grouped.push(entry);
+      }
+    }
+    grouped.reverse();
+    const pages = Math.max(1, Math.ceil(grouped.length / 20));
+    const currentPage = Math.min(page, pages);
+    return send(res, 200, { page: currentPage, pages, total: grouped.length, visits: grouped.slice((currentPage - 1) * 20, currentPage * 20) });
   }
 
   // ── GET /api/dictionary/:word ─────────────────────────────────────────────
