@@ -707,6 +707,7 @@ test("SPRINT 1: Şifre Sıfırlama (Forgot & Reset Password) Tam Akışı", asyn
   assert.ok(forgot.data.resetToken);
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(testDatabaseFile);
+  db.exec("PRAGMA busy_timeout = 5000");
   const resetRow = db.prepare("SELECT token FROM password_resets ORDER BY created_at DESC LIMIT 1").get();
   assert.ok(resetRow && resetRow.token);
   assert.notEqual(resetRow.token, forgot.data.resetToken);
@@ -878,6 +879,7 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
   await fetch(BASE_URL + "/ogren", { headers: visitHeaders });
   const { DatabaseSync } = await import("node:sqlite");
   const visitorDb = new DatabaseSync(testDatabaseFile);
+  visitorDb.exec("PRAGMA busy_timeout = 5000");
   visitorDb.prepare("INSERT INTO visitor_entries(ip, visited_at) VALUES (?, ?)").run("198.51.100.92", new Date(Date.now() - 31 * 86400000).toISOString());
   visitorDb.close();
   // Admin overview başarılı dönmeli
@@ -889,6 +891,7 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
   assert.ok(overview.data.visitsAll >= 2);
   assert.ok(overview.data.uniqueVisitors30Days >= 1);
   const visitorDbCheck = new DatabaseSync(testDatabaseFile);
+  visitorDbCheck.exec("PRAGMA busy_timeout = 5000");
   const insertVisit = visitorDbCheck.prepare("INSERT INTO visitor_entries(ip, visited_at) VALUES (?, ?)");
   const anchor = Date.now() - 4 * 3600_000;
   for (const minutes of [0, 10, 59, 60, 70, 120]) {
@@ -904,6 +907,7 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
     });
   }
   const oldTrafficDb = new DatabaseSync(testDatabaseFile);
+  oldTrafficDb.exec("PRAGMA busy_timeout = 5000");
   oldTrafficDb.prepare("INSERT INTO traffic_entries (ip, visited_at, method, path, status, duration_ms, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)").run("198.51.100.95", new Date(Date.now() - 31 * 86400000).toISOString(), "GET", "/", 200, 1, "");
   oldTrafficDb.close();
   const deniedTraffic = await req("/api/admin/traffic", { headers: { Authorization: `Bearer ${normalToken}` } });
@@ -917,6 +921,7 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
   assert.ok(suspicious.recent.every(item => item.path === "/diğer" && item.user_agent === "TestCrawler/1.0"));
   assert.ok(!JSON.stringify(traffic.data).includes("secret-test-value"));
   const cleanedTrafficDb = new DatabaseSync(testDatabaseFile);
+  cleanedTrafficDb.exec("PRAGMA busy_timeout = 5000");
   assert.equal(cleanedTrafficDb.prepare("SELECT COUNT(*) AS count FROM traffic_entries WHERE ip = ?").get("198.51.100.95").count, 0);
   cleanedTrafficDb.close();
   const deniedVisits = await req("/api/admin/visitors", { headers: { Authorization: `Bearer ${normalToken}` } });

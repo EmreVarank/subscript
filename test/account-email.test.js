@@ -73,6 +73,7 @@ test("SMTP üzerinden kodla hesap verisi indirme ve hesap silme", async (t) => {
   const cookie = verified.response.headers.get("set-cookie").split(";")[0];
   // Google hesabındaki gibi kullanıcının bilmediği bir parola özeti bırakılır.
   const db = new DatabaseSync(dbFile);
+  db.exec("PRAGMA busy_timeout = 5000");
   db.prepare("UPDATE users SET password_hash = ? WHERE email = ?").run("invalid:00", email);
   db.close();
   const suggestion = await request("/api/profile/favorite-media", { media: "Test dizisi" }, cookie);
