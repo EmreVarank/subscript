@@ -119,6 +119,13 @@
     </div>
 
       <div class="adm-card adm-recent visitor-card">
+        <h2>IP trafik kayıtları</h2>
+        <p>Son 30 gün · Uyarılar kesin bot tespiti değildir.</p>
+        <p>Son bir saatte 60 istek veya 20 tane 404 yanıtı uyarı oluşturur.</p>
+        <div class="visitor-table-wrap"><table><thead><tr><th>IP adresi</th><th>İstek</th><th>Son görülme</th><th>Durum ve son istekler</th></tr></thead><tbody id="trafficRows"></tbody></table></div>
+        <div class="visitor-pagination"><button type="button" id="trafficPrev" aria-label="Önceki trafik sayfası">←</button><span id="trafficPage" aria-live="polite">1 / 1</span><button type="button" id="trafficNext" aria-label="Sonraki trafik sayfası">→</button></div>
+      </div>
+      <div class="adm-card adm-recent visitor-card">
         <h2>Site ziyaretleri</h2>
         <p id="visitorUnique">Yükleniyor…</p>
         <p>Tekil sayı IP adresine göre yaklaşık hesaplanır.</p>
@@ -414,6 +421,29 @@
       }).join("");
     }
 
+    let trafficPage = 1;
+    async function loadTraffic(page) {
+      const prev = adminEl("trafficPrev"), next = adminEl("trafficNext");
+      prev.disabled = next.disabled = true;
+      try {
+        const data = await adminRequest(`/api/admin/traffic?page=${page}`);
+        trafficPage = data.page;
+        adminEl("trafficPage").textContent = `${data.page} / ${data.pages}`;
+        adminEl("trafficRows").innerHTML = data.ips.length ? data.ips.map(ip => `
+          <tr><td>${adminEscapeHtml(ip.ip)}</td><td>${ip.requests}</td>
+          <td>${adminEscapeHtml(new Date(ip.last_seen).toLocaleString("tr-TR", {timeZone:"Europe/Istanbul"}))}</td>
+          <td><strong>${adminEscapeHtml(ip.reason || "Uyarı yok")}</strong>
+          <details><summary>Son istekler</summary>${ip.recent.map(entry => `<p>${adminEscapeHtml(entry.method)} ${adminEscapeHtml(entry.path)} · ${Number(entry.status)} · ${Number(entry.duration_ms)} ms<br>${adminEscapeHtml(entry.user_agent || "User-agent yok")}</p>`).join("")}</details></td></tr>`).join("") : '<tr><td colspan="4">Henüz trafik kaydı yok.</td></tr>';
+        prev.disabled = data.page <= 1;
+        next.disabled = data.page >= data.pages;
+      } catch (error) {
+        adminEl("trafficRows").innerHTML = '<tr><td colspan="4">Trafik kayıtları yüklenemedi.</td></tr>';
+        throw error;
+      }
+    }
+    adminEl("trafficPrev").onclick = () => loadTraffic(trafficPage - 1).catch(() => {});
+    adminEl("trafficNext").onclick = () => loadTraffic(trafficPage + 1).catch(() => {});
+
     let visitorPage = 1;
     async function loadVisitors(page) {
       const previousButton = adminEl("visitorsPrev");
@@ -445,7 +475,7 @@
         adminClips = data.clips.map(c => ({...c, level:c.level || "B1"}));
         adminEl("visitorUnique").textContent = `Bugün yaklaşık ${data.uniqueVisitorsToday} · Son 30 gün yaklaşık ${data.uniqueVisitors30Days} tekil IP`;
         adminEl("visitorSummary").textContent = `Bugün ${data.visitsToday} · Toplam ${data.visitsAll} sayfa açılışı`;
-        await loadVisitors(visitorPage);
+        await Promise.all([loadVisitors(visitorPage), loadTraffic(trafficPage)]);
         adminEl("statTotalUsers").textContent = data.totalUsers;
         adminEl("statVerifiedUsers").textContent = data.totalUsers ? "%" + Math.round(100*data.verifiedUsers/data.totalUsers) : "—";
         adminEl("hintVerifiedUsers").textContent = data.verifiedUsers + " onaylı e-posta";

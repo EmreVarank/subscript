@@ -898,6 +898,27 @@ test("SPRINT 2: Admin Dashboard & Klip Silme Yetkilendirmesi", async () => {
     insertVisit.run(`203.0.113.${i}`, new Date(anchor + i * 1000).toISOString());
   }
   visitorDbCheck.close();
+  for (let i = 0; i < 20; i++) {
+    await fetch(BASE_URL + "/unknown-traffic.js?token=secret-test-value", {
+      headers: { "X-Real-IP": "198.51.100.94", "User-Agent": "TestCrawler/1.0" }
+    });
+  }
+  const oldTrafficDb = new DatabaseSync(testDatabaseFile);
+  oldTrafficDb.prepare("INSERT INTO traffic_entries (ip, visited_at, method, path, status, duration_ms, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)").run("198.51.100.95", new Date(Date.now() - 31 * 86400000).toISOString(), "GET", "/", 200, 1, "");
+  oldTrafficDb.close();
+  const deniedTraffic = await req("/api/admin/traffic", { headers: { Authorization: `Bearer ${normalToken}` } });
+  assert.equal(deniedTraffic.status, 403);
+  const traffic = await req("/api/admin/traffic?page=1", { headers: { Authorization: `Bearer ${adminToken}` } });
+  assert.equal(traffic.status, 200);
+  const suspicious = traffic.data.ips.find(item => item.ip === "198.51.100.94");
+  assert.ok(suspicious);
+  assert.equal(suspicious.missing_hour, 20);
+  assert.ok(suspicious.reason);
+  assert.ok(suspicious.recent.every(item => item.path === "/diğer" && item.user_agent === "TestCrawler/1.0"));
+  assert.ok(!JSON.stringify(traffic.data).includes("secret-test-value"));
+  const cleanedTrafficDb = new DatabaseSync(testDatabaseFile);
+  assert.equal(cleanedTrafficDb.prepare("SELECT COUNT(*) AS count FROM traffic_entries WHERE ip = ?").get("198.51.100.95").count, 0);
+  cleanedTrafficDb.close();
   const deniedVisits = await req("/api/admin/visitors", { headers: { Authorization: `Bearer ${normalToken}` } });
   assert.equal(deniedVisits.status, 403);
   const firstPage = await req("/api/admin/visitors?page=1", { headers: { Authorization: `Bearer ${adminToken}` } });

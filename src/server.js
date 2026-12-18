@@ -149,6 +149,19 @@ database.exec(`
     visited_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS visitor_entries_time ON visitor_entries(visited_at);
+  CREATE TABLE IF NOT EXISTS traffic_entries (
+    id INTEGER PRIMARY KEY,
+    ip TEXT NOT NULL,
+    visited_at TEXT NOT NULL,
+    method TEXT NOT NULL,
+    path TEXT NOT NULL,
+    status INTEGER NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    user_agent TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS traffic_entries_time ON traffic_entries(visited_at);
+  CREATE INDEX IF NOT EXISTS traffic_entries_ip_time ON traffic_entries(ip, visited_at);
+
   CREATE TABLE IF NOT EXISTS visitor_daily_counts (
     day TEXT PRIMARY KEY,
     visits INTEGER NOT NULL DEFAULT 0
@@ -563,6 +576,7 @@ function cleanExpiredAuthRecords() {
   database.prepare("DELETE FROM email_verifications WHERE expires_at <= ?").run(timestamp);
   database.prepare("DELETE FROM account_action_codes WHERE expires_at <= ?").run(timestamp);
   database.prepare("DELETE FROM visitor_entries WHERE visited_at <= ?").run(new Date(Date.now() - 30 * 86400_000).toISOString());
+  database.prepare("DELETE FROM traffic_entries WHERE visited_at <= ?").run(new Date(Date.now() - 30 * 86400_000).toISOString());
 }
 cleanExpiredAuthRecords();
 setInterval(cleanExpiredAuthRecords, 6 * 60 * 60 * 1000).unref();
@@ -1766,6 +1780,31 @@ async function api(req, res, url) {
     return send(res, 200, { page: currentPage, pages, total: grouped.length, visits: grouped.slice((currentPage - 1) * 20, currentPage * 20) });
   }
 
+  if (req.method === "GET" && url.pathname === "/api/admin/traffic") {
+    if (!isAdmin(currentUser(req))) return send(res, 403, { error: "Yetkisiz erişim." });
+    const rawPage = url.searchParams.get("page") || "1";
+    if (!/^[1-9]\d{0,6}$/.test(rawPage)) return send(res, 400, { error: "Geçersiz sayfa." });
+    const cutoff = new Date(Date.now() - 30 * 86400_000).toISOString();
+    database.prepare("DELETE FROM traffic_entries WHERE visited_at <= ?").run(cutoff);
+    const hour = new Date(Date.now() - 3600_000).toISOString();
+    const total = database.prepare("SELECT COUNT(DISTINCT ip) AS count FROM traffic_entries WHERE visited_at > ?").get(cutoff).count;
+    const pages = Math.max(1, Math.ceil(total / 20));
+    const page = Math.min(Number(rawPage), pages);
+    const rows = database.prepare(`
+      SELECT ip, COUNT(*) AS requests, MAX(visited_at) AS last_seen,
+        SUM(CASE WHEN visited_at >= ? THEN 1 ELSE 0 END) AS last_hour,
+        SUM(CASE WHEN visited_at >= ? AND status = 404 THEN 1 ELSE 0 END) AS missing_hour
+      FROM traffic_entries WHERE visited_at > ? GROUP BY ip
+      ORDER BY last_seen DESC, ip ASC LIMIT 20 OFFSET ?
+    `).all(hour, hour, cutoff, (page - 1) * 20);
+    const recent = database.prepare("SELECT path, method, status, duration_ms, user_agent, visited_at FROM traffic_entries WHERE ip = ? AND visited_at > ? ORDER BY visited_at DESC, id DESC LIMIT 10");
+    return send(res, 200, { page, pages, total, ips: rows.map(row => ({
+      ...row,
+      reason: row.last_hour >= 60 ? "Son bir saatte en az 60 istek" : row.missing_hour >= 20 ? "Son bir saatte en az 20 bulunamayan adres" : null,
+      recent: recent.all(row.ip, cutoff)
+    })) });
+  }
+
   // ── GET /api/dictionary/:word ─────────────────────────────────────────────
   if (req.method === "GET" && url.pathname.startsWith("/api/dictionary/")) {
     const word = decodeURIComponent(url.pathname.slice("/api/dictionary/".length));
@@ -2377,6 +2416,22 @@ function staticFile(req, res, url) {
 // ─── HTTP Sunucusu ────────────────────────────────────────────────────────────
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+  const startedAt = Date.now();
+  const trafficIp = getClientIp(req).replace(/^::ffff:/, "");
+  if (isIP(trafficIp) && url.pathname !== "/healthz" && !url.pathname.startsWith("/api/admin/")) {
+    const safePaths = new Set(["/", "/dene", "/ogren", "/profil", "/privacy", "/terms", "/settings/account", "/settings/profile", "/settings/courses", "/settings/appearance"]);
+    const safePath = safePaths.has(url.pathname) ? url.pathname : url.pathname.startsWith("/api/") ? "/api/diğer" : "/diğer";
+    const method = String(req.method || "").replace(/[^A-Z]/g, "").slice(0, 10);
+    const agent = String(req.headers["user-agent"] || "").replace(/[\x00-\x1f\x7f]/g, " ").slice(0, 256);
+    res.on("finish", () => {
+      try {
+        database.prepare("INSERT INTO traffic_entries (ip, visited_at, method, path, status, duration_ms, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)")
+          .run(trafficIp, now(), method, safePath, res.statusCode, Date.now() - startedAt, agent);
+      } catch (error) {
+        console.error("Trafik kaydı yapılamadı:", error.message);
+      }
+    });
+  }
   const requestId = randomBytes(8).toString("hex");
   res.setHeader("X-Request-Id", requestId);
   res.setHeader("X-Content-Type-Options", "nosniff");
