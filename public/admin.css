@@ -178,3 +178,10 @@
 .visitor-pagination button { min-width:40px; min-height:38px; border:1px solid var(--line, #cbd5e1); border-radius:8px; background:var(--bg-surface, #fff); color:inherit; cursor:pointer; }
 .visitor-pagination button:disabled { opacity:.4; cursor:default; }
 .visitor-pagination span { min-width:4em; text-align:center; }
+@media (max-width: 760px) {
+  .adm-card table.funnel-table { display:table; min-width:720px; }
+  .adm-card .funnel-table thead { display:table-header-group; }
+  .adm-card .funnel-table tbody { display:table-row-group; }
+  .adm-card .funnel-table tr { display:table-row; }
+  .adm-card .funnel-table :is(th,td) { display:table-cell; padding:10px 8px; text-align:left; }
+}

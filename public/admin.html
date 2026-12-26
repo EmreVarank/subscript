@@ -53,7 +53,7 @@
     body .border-indigo-500\/20, body .border-indigo-500\/30 { border-color: rgba(72,116,103,.28) !important; }
     body input, body select { color: #17211d !important; background: #fffdf9 !important; border-color: #d7d0c3 !important; }
   </style>
-  <link rel="stylesheet" href="/admin.css?v=4">
+  <link rel="stylesheet" href="/admin.css?v=5">
   <link rel="stylesheet" href="/theme.css?v=1" />
 </head>
 <body class="admin-page min-h-screen p-6 md:p-10">
@@ -93,6 +93,11 @@
           <h2>Seviyelere göre klipler</h2><p>Seviyeyi seçerek klipleri incele.</p>
           <div id="admLevels"></div>
         </article>
+      </div>
+      <div class="adm-card adm-recent">
+        <h2>Ziyaretten düzenli kullanıma</h2>
+        <p>Son 30 gün · Bilinen botlar, yönetici ve hariç tutulan hesaplar sayılmaz. İlk dört adım tarayıcı oturumlarını, sonrası hesapları sayar.</p>
+        <div class="visitor-table-wrap"><table class="funnel-table"><thead><tr><th>Kaynak</th><th>Ana sayfa</th><th>Deneme açıldı</th><th>1. parça bitti</th><th>Deneme bitti</th><th>Kayıt</th><th>Doğrulandı</th><th>3+ parça</th><th>Başka gün döndü</th></tr></thead><tbody id="funnelRows"></tbody></table></div>
       </div>
     <!-- Recent Users Table -->
     <div class="adm-card adm-recent">
@@ -483,6 +488,10 @@
         adminEl("statClipCount").textContent = data.clipCount;
         adminEl("hintClipCount").textContent = Math.round(adminClips.reduce((n,c) => n + (c.durationSeconds || 0),0)/60) + " dk içerik";
         renderInsights(data);
+        const funnelColumns = ["landing", "trial_open", "trial_part", "trial_done", "registered", "verified", "practiced", "returned"];
+        const funnelNames = { direct: "Doğrudan", unknown: "Kaynağı bilinmiyor", other: "Diğer" };
+        const funnelRow = (label, row) => `<tr><td><b>${adminEscapeHtml(label)}</b></td>${funnelColumns.map(key => `<td>${Number(row[key])}</td>`).join("")}</tr>`;
+        adminEl("funnelRows").innerHTML = funnelRow("Toplam", data.funnel.totals) + data.funnel.sources.map(row => funnelRow(funnelNames[row.source] || row.source, row)).join("");
         renderCatalog();
         adminEl("usersTableBody").innerHTML = data.recentUsers.map(u => `
           <tr>
@@ -785,6 +794,6 @@
     };
     if (document.querySelector("main.admin-content")) window.initAdminPanel();
   </script>
-  <script src="/agentation.js"></script>
+  <script>if (["localhost", "127.0.0.1"].includes(location.hostname) || new URLSearchParams(location.search).get("agentation") === "1") document.body.append(Object.assign(document.createElement("script"), { src: "/agentation.js" }));</script>
 </body>
 </html>

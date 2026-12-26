@@ -658,9 +658,10 @@ function checkAnswer() {
         attempts: (activeHintState?.used ?? 0) + 1
       };
       sessionStorage.setItem(trialKey, JSON.stringify({ clipId: completedClipId, parts: trialParts }));
+      subscriptTrack(trialParts.length === 2 ? "trial_done" : "trial_part");
       if (trialParts.length === 2) {
         feedback.textContent = "İki parçayı tamamladın! Sırada 3. parça var.";
-        setTimeout(() => location.replace("/?login&trial"), 900);
+        setTimeout(() => location.replace("/?register&trial"), 900);
         return;
       }
     }
@@ -1067,7 +1068,8 @@ async function startTrial() {
   const clipId = await loadCatalog();
   if (!clipId) return location.replace("/?register");
   if (globalCatalog.find(c => c.id === clipId)) trialParts = readTrial(clipId);
-  if (trialParts.length === 2) return location.replace("/?login&trial");
+  if (trialParts.length === 2) return location.replace("/?register&trial");
+  subscriptTrack("trial_open");
   document.body.classList.add("trial");
   document.querySelector(".app-header").after($("appNotice"));
   document.querySelectorAll("#sideNav [data-section]").forEach((item) => {

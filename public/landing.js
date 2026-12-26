@@ -228,6 +228,7 @@ const closeAuthModalBtn = document.getElementById("closeAuthModal");
 const landingLoginBtn = document.getElementById("landingLoginBtn");
 const landingGoogleBtn = document.getElementById("landingGoogleBtn");
 
+let googleReady = false;
 let authMode = "login"; // "login" | "register"
 const verificationForm = document.getElementById("verificationForm");
 const verificationError = document.getElementById("verificationError");
@@ -352,6 +353,7 @@ fetch("/api/me", { credentials: "same-origin" })
   .then((response) => response.ok ? response.json() : null)
   .then((data) => {
     landingAuthenticated = Boolean(data?.user);
+    if (!landingAuthenticated) subscriptTrack("landing");
     updateLandingAuthButton();
   })
   .catch(() => updateLandingAuthButton());
@@ -365,7 +367,7 @@ document.addEventListener("click", event => {
     location.assign("/dene");
     return;
   }
-  openAuthModal("login", link.pathname + link.search);
+  openAuthModal(link.pathname === "/ogren" ? "register" : "login", link.pathname + link.search);
 });
 
 function setAuthFieldError(id, msg) {
@@ -403,8 +405,8 @@ function setAuthMode(mode) {
   if (verificationForm) verificationForm.hidden = true;
   if (authForm) authForm.hidden = false;
   document.querySelector(".landing-auth-tabs").hidden = false;
-  document.querySelector(".landing-auth-divider").hidden = false;
-  if (landingGoogleBtn) landingGoogleBtn.hidden = false;
+  document.querySelector(".landing-auth-divider").hidden = !googleReady;
+  landingGoogleBtn.hidden = !googleReady;
   document.getElementById("landingAuthFooter").hidden = false;
   const isRegister = mode === "register";
 
@@ -413,6 +415,7 @@ function setAuthMode(mode) {
   if (groupName) groupName.hidden = false;
   const groupEmail = document.getElementById("groupEmail");
   if (groupEmail) groupEmail.hidden = !isRegister;
+  document.getElementById("authNameLabel").textContent = isRegister ? "Kullanıcı adı" : "E-posta veya kullanıcı adı";
   const forgotPasswordLink = document.getElementById("forgotPasswordLink");
   if (forgotPasswordLink) forgotPasswordLink.hidden = isRegister;
 
@@ -426,7 +429,7 @@ function setAuthMode(mode) {
   }
   if (afterAuth === "/ogren?trial") {
     authModalTitle.textContent = "İki parçayı tamamladın!";
-    authModalSubtitle.textContent = "3. parçaya geçmek ve ilerlemeni kaydetmek için giriş yap veya ücretsiz hesap oluştur.";
+    authModalSubtitle.textContent = "3. parçaya geçmek ve ilerlemeni kaydetmek için ücretsiz hesabını oluştur.";
   }
   if (authSubmitText) {
     authSubmitText.textContent = isRegister ? "Hesap oluştur" : "Giriş yap";
@@ -505,7 +508,7 @@ if (verificationForm) {
       const response = await fetch("/api/auth/verify-code", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: inputName.value.trim(), code: document.getElementById("verificationCode").value.trim() })
+        body: JSON.stringify({ name: verificationEmail || inputName.value.trim(), password: inputPassword.value, code: document.getElementById("verificationCode").value.trim() })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Doğrulama başarısız.");
@@ -528,7 +531,7 @@ if (resendCodeBtn) {
       const response = await fetch("/api/auth/resend-code", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: inputName.value.trim(), password: inputPassword.value })
+        body: JSON.stringify({ name: verificationEmail || inputName.value.trim(), password: inputPassword.value })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Kod gönderilemedi.");
@@ -574,7 +577,7 @@ if (authForm) {
     const password = inputPassword ? inputPassword.value : "";
     const remember = inputRemember ? inputRemember.checked : true;
 
-    setAuthFieldError("nameError", !name ? "Kullanıcı adını yazmalısın." : "");
+    setAuthFieldError("nameError", !name ? (authMode === "register" ? "Kullanıcı adını yazmalısın." : "E-postanı veya kullanıcı adını yazmalısın.") : "");
     setAuthFieldError("emailError", authMode === "register" && (!email ? "E-posta adresini yaz." : !email.includes("@") ? "Geçerli bir e-posta gir." : ""));
     setAuthFieldError("passwordError", !password ? "Şifreni yaz." : password.length < 8 ? "Şifre en az 8 karakter olmalı." : "");
     setAuthSubmitError("");
@@ -587,7 +590,7 @@ if (authForm) {
     try {
       const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
       const payload = authMode === "register"
-        ? { name, email, password, remember }
+        ? { name, email, password, remember, source: subscriptSource() }
         : { name, password, remember };
 
       const res = await fetch(endpoint, {
@@ -597,7 +600,7 @@ if (authForm) {
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.verificationRequired) { showVerification(); return; }
+        if (data.verificationRequired) { showVerification(); resendCodeBtn.click(); return; }
         throw new Error(data.error || "İşlem tamamlanamadı. Lütfen tekrar deneyin.");
       }
 
@@ -659,7 +662,7 @@ async function setupLandingGoogleButton() {
           const gRes = await fetch("/api/auth/google", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ credential: response.credential })
+            body: JSON.stringify({ credential: response.credential, source: subscriptSource() })
           });
           const gData = await gRes.json();
           if (!gRes.ok) throw new Error(gData.error || "Google girişi başarısız.");
@@ -673,6 +676,11 @@ async function setupLandingGoogleButton() {
         }
       }
     });
+    googleReady = true;
+    if (!authForm.hidden) {
+      landingGoogleBtn.hidden = false;
+      document.querySelector(".landing-auth-divider").hidden = false;
+    }
     let renderedWidth = 0;
     const render = () => {
       const width = Math.min(400, landingGoogleBtn.clientWidth);
@@ -687,7 +695,8 @@ async function setupLandingGoogleButton() {
         shape: "rectangular",
         logo_alignment: "center",
         width,
-        locale: "tr"
+        locale: "tr",
+        state: subscriptSource()
       });
       renderedWidth = width;
     };

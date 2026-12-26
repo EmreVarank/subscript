@@ -4,7 +4,19 @@
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>subscript — İngilizce Dinleme Pratiği</title>
+    <title>subscript. — İngilizce dinleme pratiği</title>
+    <meta name="description" content="Kayıt olmadan bir dizi sahnesi dinle, duyduğun kelimeleri boşluklara yaz." />
+    <link rel="canonical" href="https://subscript.com.tr/dene" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="subscript." />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:url" content="https://subscript.com.tr/dene" />
+    <meta property="og:title" content="Bu cümleyi duyabilecek misin?" />
+    <meta property="og:description" content="Kısa bir sahne dinle, duyduğun kelimeleri boşluklara yaz. Kayıt olmadan dene." />
+    <meta property="og:image" content="https://subscript.com.tr/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -12,7 +24,7 @@
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-    <link rel="stylesheet" href="/admin.css?v=4" />
+    <link rel="stylesheet" href="/admin.css?v=5" />
     <link rel="stylesheet" href="/profile.css?v=7" />
     <link rel="stylesheet" href="/settings.css?v=4" />
     <link rel="stylesheet" href="/theme.css?v=1" />
@@ -793,7 +805,8 @@
       <footer><button id="resetFace">Geri al</button><button id="saveAvatarButton">Avatarı kaydet</button></footer>
     </dialog>
     <script src="/profile.js?v=3"></script>
-    <script src="/app.js?v=24"></script>
-    <script src="/agentation.js"></script>
+    <script src="/track.js?v=1"></script>
+    <script src="/app.js?v=25"></script>
+    <script>if (["localhost", "127.0.0.1"].includes(location.hostname) || new URLSearchParams(location.search).get("agentation") === "1") document.body.append(Object.assign(document.createElement("script"), { src: "/agentation.js" }));</script>
   </body>
 </html>

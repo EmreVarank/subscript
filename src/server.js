@@ -3,7 +3,8 @@ import { createServer } from "node:http";
 import { isIP } from "node:net";
 import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { extname, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect as tlsConnect } from "node:tls";
@@ -50,6 +51,10 @@ const contentDir = join(root, "content");
 const port = Number(process.env.PORT || 8080);
 const adminEmail = (process.env.ADMIN_EMAIL || (process.env.NODE_ENV === "production" ? "" : "admin@hotmail.com")).toLowerCase();
 const isAdmin = (user) => Boolean(adminEmail && user && String(user.email || "").toLowerCase() === adminEmail && (process.env.NODE_ENV !== "production" || user.email_verified));
+// Sahibin deneme hesapları dönüşüm sayımını bozmasın.
+const statsExcludedEmails = new Set([adminEmail, ...(process.env.STATS_EXCLUDE_EMAILS || "").toLowerCase().split(",").map((email) => email.trim())].filter(Boolean));
+const funnelSteps = ["landing", "trial_open", "trial_part", "trial_done"];
+const googleTokenInfoUrl = (process.env.NODE_ENV === "test" && process.env.GOOGLE_TOKENINFO_URL) || "https://oauth2.googleapis.com/tokeninfo";
 const allowedLevels = new Set(["A1", "A2", "B1", "B2", "C1"]);
 const allowedLearningGoals = new Set(["listening", "speaking", "work", "travel"]);
 const allowedDailyMinutes = new Set([5, 10, 15, 20, 30]);
@@ -167,6 +172,14 @@ database.exec(`
     visits INTEGER NOT NULL DEFAULT 0
   );
 
+  CREATE TABLE IF NOT EXISTS funnel_counts (
+    day TEXT NOT NULL,
+    step TEXT NOT NULL,
+    source TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, step, source)
+  );
+
   CREATE TABLE IF NOT EXISTS rate_limits (
     key TEXT PRIMARY KEY,
     count INTEGER NOT NULL DEFAULT 0,
@@ -262,6 +275,7 @@ try { database.exec("ALTER TABLE users ADD COLUMN avatar_seed TEXT"); } catch {}
 try { database.exec("ALTER TABLE users ADD COLUMN display_name TEXT"); } catch {}
 try { database.exec("ALTER TABLE users ADD COLUMN learning_goal TEXT"); } catch {}
 try { database.exec("ALTER TABLE users ADD COLUMN daily_minutes INTEGER NOT NULL DEFAULT 10"); } catch {}
+try { database.exec("ALTER TABLE users ADD COLUMN signup_source TEXT"); } catch {}
 try { database.exec("ALTER TABLE user_review_items ADD COLUMN review_interval_days INTEGER NOT NULL DEFAULT 1"); } catch {}
 try { database.exec("ALTER TABLE user_review_items ADD COLUMN next_review_at TEXT"); } catch {}
 database.exec("UPDATE user_review_items SET next_review_at = last_wrong_at WHERE next_review_at IS NULL");
@@ -650,6 +664,55 @@ function findUserByName(name) {
   `).get(name);
 }
 
+function findUserByLogin(value) {
+  const login = String(value || "").trim();
+  return (login.includes("@") && findUserByEmail(login.toLowerCase())) || findUserByName(login);
+}
+
+// ─── Dönüşüm Sayımı ───────────────────────────────────────────────────────────
+function normalizeSource(value) {
+  return String(value || "").toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 40) || "direct";
+}
+
+function recordFunnelStep(step, rawSource) {
+  const day = applicationDate();
+  let source = normalizeSource(rawSource);
+  const known = database.prepare("SELECT 1 FROM funnel_counts WHERE day = ? AND source = ? LIMIT 1").get(day, source);
+  if (!known && database.prepare("SELECT COUNT(DISTINCT source) AS count FROM funnel_counts WHERE day = ?").get(day).count >= 50) source = "other";
+  database.prepare("INSERT INTO funnel_counts (day, step, source, count) VALUES (?, ?, ?, 1) ON CONFLICT(day, step, source) DO UPDATE SET count = count + 1")
+    .run(day, step, source);
+}
+
+function funnelReport() {
+  const empty = () => ({ landing: 0, trial_open: 0, trial_part: 0, trial_done: 0, registered: 0, verified: 0, practiced: 0, returned: 0 });
+  const totals = empty();
+  const sources = new Map();
+  const add = (source, step, count) => {
+    if (!sources.has(source)) sources.set(source, { source, ...empty() });
+    sources.get(source)[step] += count;
+    totals[step] += count;
+  };
+  for (const row of database.prepare(`
+    SELECT step, source, SUM(count) AS count FROM funnel_counts
+    WHERE day > date('now', '+3 hours', '-30 days') GROUP BY step, source
+  `).all()) add(row.source, row.step, row.count);
+  // Deneme iki parçayı hesaba taşır; üçüncü parça kayıttan sonraki ilk gerçek çalışmadır.
+  for (const user of database.prepare(`
+    SELECT email, COALESCE(signup_source, 'unknown') AS source, email_verified,
+      (SELECT COUNT(*) FROM user_progress WHERE user_id = users.id AND completed = 1) >= 3 AS practiced,
+      EXISTS (SELECT 1 FROM user_progress WHERE user_id = users.id
+        AND date(updated_at, '+3 hours') > date(users.created_at, '+3 hours')) AS returned
+    FROM users WHERE date(created_at, '+3 hours') > date('now', '+3 hours', '-30 days')
+  `).all()) {
+    if (statsExcludedEmails.has(user.email.toLowerCase())) continue;
+    add(user.source, "registered", 1);
+    if (user.email_verified) add(user.source, "verified", 1);
+    if (user.practiced) add(user.source, "practiced", 1);
+    if (user.returned) add(user.source, "returned", 1);
+  }
+  return { totals, sources: [...sources.values()].sort((a, b) => b.registered - a.registered || b.landing - a.landing) };
+}
+
 function trialClip(clips) {
   return clips.find(c => c.id === "the-office" && c.groupCount > 2)
     || clips.find(c => c.groupCount > 2);
@@ -843,6 +906,16 @@ async function api(req, res, url) {
       : send(res, 401, { error: "Oturum bulunamadı." });
   }
 
+  // Kişisel veri tutmadan yalnızca günlük toplamları artırır.
+  if (req.method === "POST" && url.pathname === "/api/event") {
+    if (!hasValidRequestOrigin(req)) return send(res, 403, { error: "Geçersiz istek kaynağı." });
+    if (!checkRateLimit(`event:${ip}`, 30, 60_000)) return send(res, 429, { error: "Çok fazla istek." });
+    const body = await readBody(req);
+    if (!funnelSteps.includes(body.step)) return send(res, 400, { error: "Geçersiz adım." });
+    if (!/bot|crawl|spider|headless|lighthouse/i.test(req.headers["user-agent"] || "bot")) recordFunnelStep(body.step, body.source);
+    return send(res, 204, {});
+  }
+
   if (req.method === "POST" && url.pathname === "/api/auth/resend-verification") {
     const user = currentUser(req);
     if (!user) return send(res, 401, { error: "Giriş yapmalısın." });
@@ -933,19 +1006,28 @@ async function api(req, res, url) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return send(res, 400, { error: "Geçerli bir e-posta adresi gerekli." });
     }
-    if (findUserByEmail(email)) {
-      return send(res, 409, { error: "Bu e-posta zaten kayıtlı." });
+    const pending = findUserByEmail(email);
+    if (pending?.email_verified) {
+      return send(res, 409, { error: "Bu e-posta zaten kayıtlı. Giriş yapabilir veya şifreni sıfırlayabilirsin." });
     }
-    if (findUserByName(name)) {
+    const nameOwner = findUserByName(name);
+    if (nameOwner && nameOwner.id !== pending?.id) {
       return send(res, 409, { error: "Bu kullanıcı adı zaten kullanılıyor." });
+    }
+    if (pending) {
+      if (!checkRateLimit(`resend-code-user:${pending.id}`, 3, 60 * 60_000)) return send(res, 429, { error: "Kod gönderme sınırına ulaştın. Bir saat sonra tekrar dene." });
+      const code = await sendVerificationCode({ id: pending.id, name, email });
+      if (!code) return send(res, 503, { error: "Doğrulama e-postası gönderilemedi. Lütfen tekrar dene." });
+      database.prepare("UPDATE users SET name = ?, password_hash = ? WHERE id = ? AND email_verified = 0").run(name, hashPassword(password), pending.id);
+      return send(res, 201, { verificationRequired: true, name, ...(process.env.NODE_ENV === "test" ? { testCode: code } : {}) });
     }
 
     const userId = randomBytes(12).toString("hex");
     const createdAt = now();
     database.prepare(`
-      INSERT INTO users (id, name, email, password_hash, level, created_at, email_verified)
-      VALUES (?, ?, ?, ?, ?, ?, 0)
-    `).run(userId, name, email, hashPassword(password), null, createdAt);
+      INSERT INTO users (id, name, email, password_hash, level, created_at, email_verified, signup_source)
+      VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+    `).run(userId, name, email, hashPassword(password), null, createdAt, normalizeSource(body.source));
 
     const code = await sendVerificationCode({ id: userId, name, email });
     if (!code) {
@@ -963,9 +1045,9 @@ async function api(req, res, url) {
     }
 
     const body = await readBody(req);
-    const user = findUserByName(String(body.name || "").trim());
+    const user = findUserByLogin(body.name);
     if (!user || !validPassword(String(body.password || ""), user.password_hash)) {
-      return send(res, 401, { error: "Kullanıcı adı veya şifre hatalı." });
+      return send(res, 401, { error: "E-posta, kullanıcı adı veya şifre hatalı." });
     }
     if (!user.email_verified) return send(res, 403, { error: "E-posta adresini doğrulamalısın.", verificationRequired: true });
     const sessionToken = createSession(user.id);
@@ -975,8 +1057,12 @@ async function api(req, res, url) {
   if (req.method === "POST" && url.pathname === "/api/auth/verify-code") {
     if (!checkRateLimit(`verify-code-ip:${ip}`, 30, 60_000)) return send(res, 429, { error: "Çok fazla deneme. Lütfen bekle." });
     const body = await readBody(req);
-    const user = findUserByName(String(body.name || "").trim());
+    const user = findUserByLogin(body.name);
     const code = String(body.code || "").trim();
+    // Aynı e-postayla başka biri yeniden kayıt başlattıysa onun şifresi onaylanmasın.
+    if (user && body.password && !validPassword(String(body.password), user.password_hash)) {
+      return send(res, 400, { error: "Kod geçersiz veya süresi dolmuş. Yeniden kayıt olmayı dene." });
+    }
     if (!user || user.email_verified || !/^\d{6}$/.test(code)) return send(res, 400, { error: "Kod geçersiz veya süresi dolmuş." });
     const attempt = database.prepare("UPDATE email_codes SET attempts = attempts + 1 WHERE user_id = ? AND expires_at > ? AND attempts < 5")
       .run(user.id, now());
@@ -985,14 +1071,14 @@ async function api(req, res, url) {
     if (record.code_hash !== tokenHash(`${user.id}:${code}`)) return send(res, 400, { error: "Kod geçersiz veya süresi dolmuş." });
     database.prepare("UPDATE users SET email_verified = 1, verified_at = ? WHERE id = ?").run(now(), user.id);
     database.prepare("DELETE FROM email_codes WHERE user_id = ?").run(user.id);
-    const verifiedUser = findUserByName(user.name);
+    const verifiedUser = findUserByEmail(user.email);
     return send(res, 200, { user: publicUser(verifiedUser) }, authCookieHeader(createSession(user.id)));
   }
 
   if (req.method === "POST" && url.pathname === "/api/auth/resend-code") {
     if (!checkRateLimit(`resend-code-ip:${ip}`, 5, 60_000)) return send(res, 429, { error: "Çok fazla istek. Lütfen bekle." });
     const body = await readBody(req);
-    const user = findUserByName(String(body.name || "").trim());
+    const user = findUserByLogin(body.name);
     if (!user || !validPassword(String(body.password || ""), user.password_hash) || user.email_verified) {
       return send(res, 400, { error: "Kullanıcı adı veya şifre geçersiz." });
     }
@@ -1749,6 +1835,7 @@ async function api(req, res, url) {
       visitsAll,
       totalUsers,
       registrations,
+      funnel: funnelReport(),
       verifiedUsers,
       totalProgress,
       clipCount: clips.length,
@@ -2281,7 +2368,7 @@ async function api(req, res, url) {
 
     // 1. Google tokeninfo API doğrulaması
     try {
-      const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`, {
+      const verifyRes = await fetch(`${googleTokenInfoUrl}?id_token=${encodeURIComponent(credential)}`, {
         signal: AbortSignal.timeout(4000)
       });
       if (verifyRes.ok) {
@@ -2306,10 +2393,16 @@ async function api(req, res, url) {
       const id = randomBytes(12).toString("hex");
       const dummyPass = randomBytes(16).toString("hex");
       database.prepare(`
-        INSERT INTO users (id, name, email, password_hash, level, email_verified, verified_at, created_at)
-        VALUES (?, ?, ?, ?, ?, 1, ?, ?)
-      `).run(id, name, email, hashPassword(dummyPass), null, now(), now());
+        INSERT INTO users (id, name, email, password_hash, level, email_verified, verified_at, created_at, signup_source)
+        VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
+      `).run(id, name, email, hashPassword(dummyPass), null, now(), now(), normalizeSource(isRedirect ? body.state : body.source));
       user = database.prepare("SELECT * FROM users WHERE id = ?").get(id);
+    } else if (!user.email_verified) {
+      // Google e-postanın sahibini doğruladı; kaydı başlatanın şifresi artık geçmemeli.
+      database.prepare("UPDATE users SET email_verified = 1, verified_at = ?, password_hash = ? WHERE id = ?")
+        .run(now(), hashPassword(randomBytes(16).toString("hex")), user.id);
+      database.prepare("DELETE FROM email_codes WHERE user_id = ?").run(user.id);
+      user = findUserByEmail(email);
     }
 
     const sessionToken = createSession(user.id);
@@ -2324,6 +2417,28 @@ async function api(req, res, url) {
 }
 
 // ─── Statik Dosya Sunucu & Rota Koruması ──────────────────────────────────────
+const gzipCache = new Map();
+function sendFile(req, res, file, type, headers = {}) {
+  let body = readFileSync(file);
+  const compressible = /^(text\/|application\/(json|xml)|image\/svg)/.test(type);
+  const responseHeaders = { "Content-Type": /^(audio|font|image\/(?!svg))/.test(type) ? type : `${type}; charset=utf-8`, "Cache-Control": "no-cache", ...headers };
+  if (compressible) {
+    responseHeaders.Vary = "Accept-Encoding";
+    if (/\bgzip\b/.test(req.headers["accept-encoding"] || "")) {
+      const modified = statSync(file).mtimeMs;
+      let cached = gzipCache.get(file);
+      if (cached?.modified !== modified) {
+        cached = { modified, body: gzipSync(body) };
+        gzipCache.set(file, cached);
+      }
+      body = cached.body;
+      responseHeaders["Content-Encoding"] = "gzip";
+    }
+  }
+  res.writeHead(200, responseHeaders);
+  return res.end(body);
+}
+
 function staticFile(req, res, url) {
   const pathname = url.pathname;
   const ext = extname(pathname);
@@ -2352,35 +2467,33 @@ function staticFile(req, res, url) {
       ".woff":  "font/woff",
       ".webp": "image/webp",
       ".mp3": "audio/mpeg",
-      ".woff2": "font/woff2"
+      ".woff2": "font/woff2",
+      ".txt": "text/plain",
+      ".xml": "application/xml"
     };
-    res.writeHead(200, {
-      "Content-Type": `${types[ext] || "application/octet-stream"}; charset=utf-8`
-    });
-    return res.end(readFileSync(file));
+    const type = types[ext] || "application/octet-stream";
+    // Sürümsüz betik ve stiller her açılışta yenilenir; görsel ve sesler bir gün saklanır.
+    const maxAge = url.searchParams.has("v") ? 604800 : /^(image|audio|font)/.test(type) ? 86400 : 0;
+    return sendFile(req, res, file, type, maxAge ? { "Cache-Control": `public, max-age=${maxAge}` } : {});
   }
 
   // ── Sayfa Rotaları (HTML) & Authentication / Authorization ─────────────────
   // 1. Ana sayfa ("/") - Misafir ve oturum açmış tüm kullanıcılar için landing page
   if (pathname === "/" || pathname === "/landing.html") {
     const file = resolve(publicDir, "./landing.html");
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    return res.end(readFileSync(file));
+    return sendFile(req, res, file, "text/html");
   }
 
   if (pathname === "/privacy" || pathname === "/privacy.html") {
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    return res.end(readFileSync(resolve(publicDir, "./privacy.html")));
+    return sendFile(req, res, resolve(publicDir, "./privacy.html"), "text/html");
   }
 
   if (pathname === "/terms" || pathname === "/terms.html") {
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    return res.end(readFileSync(resolve(publicDir, "./terms.html")));
+    return sendFile(req, res, resolve(publicDir, "./terms.html"), "text/html");
   }
 
   if (pathname === "/reset-password") {
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Referrer-Policy": "no-referrer" });
-    return res.end(readFileSync(resolve(publicDir, "./reset-password.html")));
+    return sendFile(req, res, resolve(publicDir, "./reset-password.html"), "text/html", { "Referrer-Policy": "no-referrer" });
   }
 
   // 2. Korumalı Sayfa Rotaları (/ogren, /ayarlar, /settings, /profil, /admin, /index.html vb.)
@@ -2402,15 +2515,13 @@ function staticFile(req, res, url) {
     }
     if (pathname === "/admin.html") {
       const adminFile = resolve(publicDir, "./admin.html");
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return res.end(readFileSync(adminFile));
+      return sendFile(req, res, adminFile, "text/html");
     }
   }
 
   // Oturum açmış ve yetkili kullanıcılar için ana uygulama arayüzü sunulur
   const file = resolve(publicDir, "./index.html");
-  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-  return res.end(readFileSync(file));
+  return sendFile(req, res, file, "text/html");
 }
 
 // ─── HTTP Sunucusu ────────────────────────────────────────────────────────────
@@ -2443,7 +2554,7 @@ createServer(async (req, res) => {
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
   try {
-    if (req.method === "GET" && url.pathname === "/healthz") {
+    if (["GET", "HEAD"].includes(req.method) && url.pathname === "/healthz") {
       database.prepare("SELECT 1").get();
       return send(res, 200, { status: "ok" });
     }

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /api/clips
+Disallow: /api/
+Disallow: /admin
+
+Sitemap: https://subscript.com.tr/sitemap.xml

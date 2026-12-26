@@ -367,6 +367,6 @@ index.html + style.css + app.js → YouTube IFrame API</pre>
       akışı incelenerek hazırlanmıştır. Projeyi çalıştırmak için
       <code>python -m http.server 8080</code> komutu önerilir.
     </footer>
-    <script src="/agentation.js"></script>
+    <script>if (["localhost", "127.0.0.1"].includes(location.hostname) || new URLSearchParams(location.search).get("agentation") === "1") document.body.append(Object.assign(document.createElement("script"), { src: "/agentation.js" }));</script>
   </body>
 </html>
