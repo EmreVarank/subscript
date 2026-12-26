@@ -19,15 +19,15 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/style.css?v=21" />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/style.css?v=22" />
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-    <link rel="stylesheet" href="/admin.css?v=5" />
-    <link rel="stylesheet" href="/profile.css?v=7" />
+    <link rel="stylesheet" href="/admin.css?v=6" />
+    <link rel="stylesheet" href="/profile.css?v=8" />
     <link rel="stylesheet" href="/settings.css?v=4" />
-    <link rel="stylesheet" href="/theme.css?v=1" />
+    <link rel="stylesheet" href="/theme.css?v=2" />
   </head>
   <body class="app-page">
     <script src="/theme.js?v=1"></script>
@@ -128,7 +128,7 @@
         <!-- Adım 1: Seviye Seçimi -->
         <div class="cinematic-step-pane active" id="cinematicStep1">
           <p class="cinematic-eyebrow">İLK ADIM</p>
-          <h1 class="cinematic-title">Nereden başlamak istersiniz?</h1>
+          <h1 class="cinematic-title">Nereden başlamak istersin?</h1>
           <p class="cinematic-desc">Kulağına ve hedeflerine en uygun klipleri eşleştirebilmemiz için İngilizce seviyeni seç.</p>
           
           <div class="cinematic-level-grid" id="cinematicLevelGrid">
@@ -298,6 +298,7 @@
       </aside>
       <div class="app-content">
       <header class="app-header">
+        <a class="trial-brand" href="/">subscript<span>.</span></a>
         <div class="header-context">
           <nav class="app-breadcrumbs" aria-label="Breadcrumb">
             <ol>
@@ -503,6 +504,16 @@
             <div class="person-meta"><span id="profilePageLevel"></span><span><b id="profileCompletedCount">0</b> parça tamamlandı</span></div>
           </div>
         </section>
+        <section class="profile-section-card profile-resume-card">
+          <div class="profile-resume-topline">
+            <span class="profile-resume-icon" aria-hidden="true">▶</span>
+            <span class="profile-resume-badge">DİNLEME</span>
+          </div>
+          <p class="eyebrow">SON ÇALIŞMAN</p>
+          <h2 id="profileResumeTitle">Henüz başlamadın</h2>
+          <p id="profileResumeMeta">Bir klip seçerek ilk pratiğine başlayabilirsin.</p>
+          <button type="button" class="profile-action-button" data-section="learn"><span id="profileResumeAction">Çalışmaya dön</span> <span>→</span></button>
+        </section>
         <section class="scoreboard" aria-label="İstatistikler">
           <div><svg class="profile-stat-art" viewBox="0 0 48 48" aria-hidden="true"><path fill="#f28143" d="M24 4c1 9 9 11 9 19 2-2 3-5 2-8 6 5 8 10 7 16-1 8-8 13-18 13S7 38 7 29c0-6 4-11 8-14 0 4 1 6 3 7-1-7 3-12 6-18Z"/><path fill="#ffd16d" d="M25 24c2 5 7 7 7 12a8 8 0 0 1-16 0c0-4 3-7 5-9 0 3 1 4 2 4 1-2 2-5 2-7Z"/></svg><strong id="profileStreak">0</strong><small>Seri (gün)</small></div>
           <div><svg class="profile-stat-art" viewBox="0 0 48 48" aria-hidden="true"><path fill="#3e72af" d="M19 3h10v5H19zM36 9l5 5-4 4-5-5z"/><circle cx="24" cy="27" r="17" fill="#497fbc"/><circle cx="24" cy="27" r="12" fill="#d9edff"/><path d="M24 19v8l5 3" fill="none" stroke="#3e72af" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><strong id="profileMinutes">0</strong><small>Tahmini süre (dk)</small></div>
@@ -576,16 +587,6 @@
           </div>
 
           <aside class="profile-side-column">
-            <section class="profile-section-card profile-resume-card">
-              <div class="profile-resume-topline">
-                <span class="profile-resume-icon" aria-hidden="true">▶</span>
-                <span class="profile-resume-badge">DİNLEME</span>
-              </div>
-              <p class="eyebrow">SON ÇALIŞMAN</p>
-              <h2 id="profileResumeTitle">Henüz başlamadın</h2>
-              <p id="profileResumeMeta">Bir klip seçerek ilk pratiğine başlayabilirsin.</p>
-              <button type="button" class="profile-action-button" data-section="learn"><span id="profileResumeAction">Çalışmaya dön</span> <span>→</span></button>
-            </section>
             <section class="profile-section-card profile-about-card">
               <p class="eyebrow">PROFİL</p>
               <h2>Öğrenme tercihlerim</h2>
@@ -675,6 +676,7 @@
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7z"/></svg>
                   <span>İpucu al</span>
                 </button>
+                <button type="button" class="hint-button" id="revealButton">Bu kelimeyi göster</button>
                 <button type="button" class="check-button" id="checkButton">
                   <span>Kontrol et</span>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -721,28 +723,22 @@
                 <option value="C1">C1</option>
               </select>
             </label>
-            <label>
-              <span>Konu</span>
-              <select id="libraryTopicFilter"><option value="all">Tümü</option><option value="work">İş</option><option value="crime">Suç</option><option value="drama">Drama</option><option value="fantasy">Fantastik</option><option value="thriller">Gerilim</option><option value="music">Müzik</option></select>
-            </label>
-            <label>
-              <span>Aksan</span>
-              <select id="libraryAccentFilter"><option value="all">Tümü</option><option value="american">Amerikan</option><option value="british">Britanya</option></select>
-            </label>
-            <label>
-              <span>Süre</span>
-              <select id="libraryDurationFilter"><option value="all">Tümü</option><option value="short">2 dk altı</option><option value="medium">2–4 dk</option><option value="long">4 dk üzeri</option></select>
-            </label>
-            <label>
-              <span>Zorluk</span>
-              <select id="libraryDifficultyFilter"><option value="all">Tümü</option><option value="easy">Kolay</option><option value="medium">Orta</option><option value="hard">Zor</option></select>
-            </label>
           </div>
           <div class="library-grid" id="libraryGrid">
             <!-- JavaScript dinamik dolduracak -->
           </div>
           <nav class="library-pagination" id="libraryPagination" aria-label="Klip sayfaları" hidden></nav>
         </div>
+      </dialog>
+
+      <!-- Bölüm sonu -->
+      <dialog class="section-modal" id="sectionModal" aria-labelledby="sectionModalTitle">
+        <h2 id="sectionModalTitle"></h2>
+        <p id="sectionModalCopy"></p>
+        <div class="section-dots" id="sectionModalDots" aria-hidden="true"></div>
+        <p class="section-left" id="sectionModalLeft"></p>
+        <button type="button" class="section-continue" id="sectionContinue">Sonraki bölüme geç</button>
+        <button type="button" class="section-stop" id="sectionStop">Bugünlük bu kadar</button>
       </dialog>
 
       <!-- Tebrikler / Bitirme Modalı -->
@@ -806,7 +802,8 @@
     </dialog>
     <script src="/profile.js?v=3"></script>
     <script src="/track.js?v=1"></script>
-    <script src="/app.js?v=25"></script>
+    <script src="/lesson.js?v=1"></script>
+    <script src="/app.js?v=26"></script>
     <script>if (["localhost", "127.0.0.1"].includes(location.hostname) || new URLSearchParams(location.search).get("agentation") === "1") document.body.append(Object.assign(document.createElement("script"), { src: "/agentation.js" }));</script>
   </body>
 </html>

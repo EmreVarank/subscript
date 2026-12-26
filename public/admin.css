@@ -108,10 +108,10 @@
 .adm-forms form>div>div+div { margin-top:12px; }
 #aiConsoleBox { background:var(--wash); border-radius:10px; padding:12px; margin-top:12px; overflow-wrap:anywhere; }
 .adm-job-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; font-weight:750; }
-#aiJobId { color:var(--subtle); font-size:11px; font-weight:500; }
+#aiJobId { color:var(--subtle); font-size:12px; font-weight:500; }
 .adm-job-stages { display:grid; gap:0; margin:14px 0 10px; padding:0; list-style:none; }
 .adm-job-stages li { position:relative; min-height:34px; padding:5px 0 7px 30px; color:var(--subtle); font-size:13px; }
-.adm-job-stages li::before { position:absolute; top:5px; left:0; display:grid; width:19px; height:19px; place-items:center; border:1px solid var(--edge); border-radius:50%; background:var(--panel); color:var(--subtle); content:""; font-size:11px; font-weight:800; }
+.adm-job-stages li::before { position:absolute; top:5px; left:0; display:grid; width:19px; height:19px; place-items:center; border:1px solid var(--edge); border-radius:50%; background:var(--panel); color:var(--subtle); content:""; font-size:12px; font-weight:800; }
 .adm-job-stages li:not(:last-child)::after { position:absolute; top:25px; bottom:-4px; left:9px; width:1px; background:var(--edge); content:""; }
 .adm-job-stages li[data-state="done"] { color:var(--text); }
 .adm-job-stages li[data-state="done"]::before { border-color:var(--accent); background:var(--accent); color:white; content:"✓"; }

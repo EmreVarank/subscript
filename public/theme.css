@@ -3,13 +3,16 @@ body[data-palette] {
   --primary: #24594b;
   --deep: #183d34;
   --banner-end: #326d59;
-  --orange: #b94825;
+  --orange: #a23d1d;
   --green: var(--primary);
   --blue: var(--green);
   --purple: var(--green);
   --burgundy: var(--orange);
   --wash: color-mix(in srgb,var(--green) 12%,var(--bg-surface));
   --night: #17211d;
+  /* The one colour for the main button on every screen, in both modes. */
+  --action: #b94825;
+  --action-hover: #993818;
 }
 body[data-palette="navy"] {
   --primary: #253f63;
@@ -50,8 +53,7 @@ body[data-palette="navy"].dark-theme {
 body[data-palette] .video-controls :is(.round-button,.speed-button) {
   background:var(--wash); color:var(--green); border-color:var(--line);
 }
-body[data-palette] .video-controls .listen-button,
-body[data-palette] .answer-actions .check-button {
+body[data-palette] .video-controls .listen-button {
   background:var(--primary); color:white; box-shadow:none;
 }
 body[data-palette="navy"] .video-controls .listen-button,
@@ -77,7 +79,6 @@ body[data-palette="navy"].trial { --trial-play:var(--green); }
 body[data-palette] .segment-item.active,
 body[data-palette] .side-nav-item.active { background:var(--wash); border-color:var(--green); box-shadow:none; }
 body[data-palette] :is(button,input,select):focus-visible { outline-color:var(--green); }
-body[data-palette] .auth-card .check-button { background:var(--primary); color:white; }
 body[data-palette="navy"] .person-banner {
   background-color:var(--deep); background-blend-mode:luminosity;
 }
@@ -135,7 +136,7 @@ body[data-palette].legal-page {
 body[data-palette].reset { color:var(--ink); --paper:var(--bg-surface); background-color:var(--deep); }
 body[data-palette="navy"].reset { background-blend-mode:luminosity; }
 .reset .landing-auth-card input:not([type=checkbox]) { background:var(--bg-base); border-color:var(--line); }
-.reset .landing-auth-card .landing-auth-submit { background:var(--primary); }
+
 body[data-palette].admin-page { background:var(--bg-base); color:var(--ink); }
 .admin-page :is(.admin-brand,.admin-nav a) { color:var(--ink); }
 .admin-page .admin-nav a:is(.active,:hover) { color:var(--green); background:var(--wash); border-color:var(--line); }
@@ -170,7 +171,61 @@ body[data-palette].landing-page { --paper:var(--bg-base); --cream:var(--bg-card)
 .landing-page .pricing-toggle input:checked + span { background:var(--night); }
 .landing-page .level-selector button:not([aria-pressed=true]) { border-color:var(--muted); }
 .dark-theme .appearance-options input { accent-color:var(--green); }
-.landing-page.dark-theme :is(.landing-auth-tab.active,.landing-auth-submit,.pricing-primary),
-body[data-palette].dark-theme .answer-actions .check-button,
-.reset.dark-theme .landing-auth-card .landing-auth-submit { background:var(--green); color:var(--night); }
+.landing-page.dark-theme :is(.landing-auth-tab.active,.landing-auth-submit,.pricing-primary) { background:var(--green); color:var(--night); }
 .landing-page.dark-theme #levelLine .current-word { color:var(--orange); }
+
+/* Main buttons and headings shared with the landing page. */
+body[data-palette] :is(.check-button,.button-submit,.restart-modal-btn,.cinematic-primary-btn,.section-continue,.settings-primary-button,.settings-upgrade-button,.landing-auth-submit),
+body[data-palette] .answer-actions .check-button,
+body[data-palette] .next-recommendation button,
+body[data-palette] #settingsView .prefs-save,
+body[data-palette] #faceEditor #saveAvatarButton,
+body[data-palette] #profileView .profile-resume-card .profile-action-button {
+  background:var(--action); border-color:var(--action); color:#fff; box-shadow:none;
+}
+body[data-palette] :is(.check-button,.button-submit,.restart-modal-btn,.cinematic-primary-btn,.section-continue,.settings-primary-button,.settings-upgrade-button,.landing-auth-submit):hover:not(:disabled),
+body[data-palette] .answer-actions .check-button:hover:not(:disabled),
+body[data-palette] .next-recommendation button:hover,
+body[data-palette] #settingsView .prefs-save:hover:not(:disabled),
+body[data-palette] #faceEditor #saveAvatarButton:hover,
+body[data-palette] #profileView .profile-resume-card .profile-action-button:hover {
+  background:var(--action-hover); border-color:var(--action-hover); color:#fff; transform:none; box-shadow:none;
+}
+body[data-palette] :is(.practice-column h1,.person-banner h1,.prefs-banner h1,.cinematic-title,.cinematic-section-header h2,.completion-card h2,.section-modal h2,.library-header h3,.landing-auth-header h2),
+body[data-palette] #profileView h2,
+body[data-palette] #settingsView h2 {
+  font-family:"Fraunces",Georgia,serif; font-weight:500; letter-spacing:-.02em;
+}
+
+/* The first screen after signup uses the same surfaces as the rest of the app. */
+body[data-palette] .cinematic-backdrop { background:var(--bg-base); backdrop-filter:none; -webkit-backdrop-filter:none; }
+.cinematic-backdrop-ambient { display:none; }
+body[data-palette] .cinematic-shell { background:var(--bg-surface); border-color:var(--line); border-radius:20px; box-shadow:none; scrollbar-color:var(--line-light) transparent; }
+body[data-palette] .cinematic-close { background:var(--bg-card); border-color:var(--line); color:var(--ink); }
+body[data-palette] .cinematic-step-progress { background:var(--line); }
+body[data-palette] .cinematic-step-progress > div { background:var(--green); }
+body[data-palette] .cinematic-shell :is(.cinematic-step-list,.cinematic-desc,.cinematic-preference-label,.level-info p,.cinematic-section-header small,.cinematic-clip-meta small) { color:var(--muted); }
+body[data-palette] .cinematic-shell :is(.cinematic-title,.level-info strong,.cinematic-section-header h2,.cinematic-clip-meta strong) { color:var(--ink); }
+body[data-palette] .cinematic-shell :is(.cinematic-step-item.active,.cinematic-eyebrow,.cinematic-desc strong,.cinematic-clip-btn) { color:var(--green); }
+body[data-palette] .cinematic-desc strong { background:var(--wash); }
+body[data-palette] :is(.cinematic-level-card,.cinematic-clip-item) { background:var(--bg-base); border-color:var(--line); color:var(--ink); }
+body[data-palette] .cinematic-level-card:hover,
+body[data-palette] .cinematic-clip-item:hover { background:var(--bg-card); border-color:var(--green); box-shadow:none; transform:none; }
+body[data-palette] .cinematic-level-card.active { background:var(--wash); border-color:var(--green); box-shadow:inset 0 0 0 1px var(--green); transform:none; }
+body[data-palette] .cinematic-level-card .level-tag { background:var(--wash); color:var(--green); }
+body[data-palette] .cinematic-level-card.active .level-tag { background:var(--green); color:var(--bg-surface); }
+body[data-palette] .cinematic-step3-head { border-color:var(--line); }
+body[data-palette] .cinematic-back-btn { color:var(--ink); border-color:var(--line-light); }
+body[data-palette] .cinematic-back-btn:hover { background:var(--bg-card); }
+body[data-palette] .cinematic-level-card .level-info p { font-size:14px; }
+body[data-palette] .cinematic-primary-btn { border-radius:9px; font-size:15px; }
+
+/* Text contrast */
+body[data-palette] .stat-val { color:var(--ink); }
+body[data-palette] .next-recommendation { background:var(--wash); border-color:var(--line); }
+body[data-palette] .next-recommendation-label { color:var(--green); }
+body[data-palette] .segment-item .seg-content :is(p,.time) { color:var(--ink); }
+body[data-palette] :is(.side-nav-version,.side-nav-caption) { color:var(--muted); }
+body[data-palette] .segment-number { background:color-mix(in srgb,var(--orange) 9%,var(--bg-surface)); }
+body.dark-theme .word-tiles-group .tile-char-input.is-correct { color:#a7f3d0 !important; }
+body.dark-theme .word-tiles-group .tile-char-input.is-wrong { color:#ffb9bd !important; }

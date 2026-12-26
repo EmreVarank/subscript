@@ -186,6 +186,47 @@ function showExample(catalog) {
     ? [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":") : "";
 }
 
+// Plays only the example line; YouTube is loaded after the visitor asks for it.
+document.getElementById("heroPlay").addEventListener("click", () => {
+  const poster = document.querySelector(".landing-preview-poster");
+  poster.querySelector("iframe")?.remove();
+  const frame = document.createElement("iframe");
+  frame.src = "https://www.youtube-nocookie.com/embed/gO8N3L_aERg?start=26&end=30&autoplay=1&playsinline=1&rel=0";
+  frame.title = "The Office, örnek replik";
+  frame.allow = "autoplay; encrypted-media";
+  poster.append(frame);
+  document.querySelector("#heroPlay span").textContent = "Tekrar dinle";
+  poster.classList.add("is-playing");
+  document.getElementById("heroWord").focus({ preventScroll: true });
+});
+
+function finishHeroExample(message) {
+  const word = document.getElementById("heroWord");
+  word.value = "safety";
+  word.readOnly = true;
+  word.className = "is-right";
+  document.getElementById("heroReveal").hidden = true;
+  document.getElementById("heroCheck").textContent = "Sahneye devam et";
+  document.getElementById("heroResult").textContent = message;
+}
+
+document.getElementById("heroForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const word = document.getElementById("heroWord");
+  if (word.readOnly) return location.assign(landingAuthenticated ? "/ogren" : "/dene");
+  const answer = word.value.trim().toLowerCase();
+  if (answer === "safety") return finishHeroExample("Doğru!");
+  word.className = answer ? "is-wrong" : "";
+  document.getElementById("heroResult").textContent = answer
+    ? "Olmadı. Repliği bir daha dinle." : "Duyduğun kelimeyi boşluğa yaz.";
+  word.focus();
+});
+document.getElementById("heroWord").addEventListener("input", (event) => { event.target.className = ""; });
+document.getElementById("heroReveal").addEventListener("click", () => {
+  finishHeroExample("Kelime “safety”. Yangın güvenliği: fire safety.");
+  document.getElementById("heroCheck").focus();
+});
+
 backdrop.style.backgroundImage = `url("${previewImage.src}")`;
 renderLibrary(defaultClips);
 fetch("/api/clips")
@@ -341,6 +382,7 @@ function updateLandingAuthButton() {
   const navStart = document.querySelector(".landing-nav-start");
   navStart.href = landingAuthenticated ? "/ogren" : "/dene";
   navStart.textContent = landingAuthenticated ? "Devam et" : "Başla";
+  document.querySelector(".faq-cta").hidden = landingAuthenticated;
   if (landingAuthenticated) {
     document.getElementById("heroStartBtn").innerHTML = 'Öğrenmeye git <span>→</span>';
   }

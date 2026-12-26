@@ -31,6 +31,11 @@
 #profilePageAvatar { display:block; width:112px; height:112px; }
 .face-edit > svg { position:absolute; right:0; bottom:0; width:36px; height:36px; padding:8px; background:white; color:#184436; border-radius:50%; box-shadow:0 2px 6px #122e2930; }
 .face-edit:hover > svg { color:#cd4c2a; }
+#profileView .profile-resume-card { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:20px; align-items:center; margin-top:18px; }
+.profile-resume-card :is(.profile-resume-topline) { display:none; }
+#profileView .profile-resume-card > :is(.eyebrow,h2,p) { grid-column:1; margin:0; }
+#profileView .profile-resume-card h2 { margin:4px 0; }
+#profileView .profile-resume-card .profile-action-button { grid-area:1 / 2 / span 3; width:auto; min-height:48px; margin:0; padding-inline:22px; gap:8px; }
 .scoreboard { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:18px 0; }
 .scoreboard > div { display:grid; grid-template-columns:auto 1fr; column-gap:14px; align-items:center; border-radius:17px; background:var(--bg-surface); border:1px solid var(--line); border-bottom-width:3px; padding:17px; }
 .scoreboard svg { width:48px; height:48px; grid-row:span 2; }
@@ -78,7 +83,6 @@
 #profileView .profile-daily-card .profile-action-button { margin-top:14px; text-decoration:none; }
 #profileView .profile-action-button { font-size:14px; padding:12px 14px; border-radius:12px; }
 #profileView .profile-resume-card { background:linear-gradient(128deg,var(--deep),var(--banner-end)); }
-#profileView .profile-resume-card .profile-action-button { background:#ffda80; border:0; box-shadow:0 3px #d79d40; color:#342810; }
 #profileView .profile-resume-card p:not(.eyebrow),#profileView .profile-preference { font-size:14px; line-height:1.5; }
 @container (max-width: 845px) {
   .scoreboard { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; }
@@ -88,6 +92,8 @@
   .person-banner::before { background:linear-gradient(90deg,#153f37ed,#153f37cc 55%,#153f3740); }
 }
 @container (max-width: 530px) {
+  #profileView .profile-resume-card { grid-template-columns:minmax(0,1fr); margin-top:12px; padding:18px; }
+  #profileView .profile-resume-card .profile-action-button { grid-area:auto; width:100%; margin-top:14px; }
   .person-banner { padding:18px 14px; min-height:154px; gap:12px; background-size:auto 100%; }
   #profilePageAvatar { width:76px; height:76px; }
   .face-edit > svg { width:30px; height:30px; padding:6px; }

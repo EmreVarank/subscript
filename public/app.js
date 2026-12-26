@@ -43,7 +43,8 @@ let loopInterval = null;
 // Oyunlaştırma & İstatistikler
 let currentStreak = 0;
 let maxStreak = 0;
-let firstTrySuccessCount = 0;
+let firstTryParts = new Set();
+let keyboardShortcutsReady = false;
 let isCurrentPartFirstTry = true;
 let currentClipDocTitle = "subscript. — İngilizce Dinleme Pratiği";
 
@@ -154,15 +155,35 @@ function buildGroupMarkup(group) {
 }
 
 // ─── Render ───────────────────────────────────────────────────────────────────
+// The guest lesson is one short section of two parts.
+const lessonLength = () => isTrial ? Math.min(2, groups.length) : groups.length;
+const currentSection = () => subscriptLesson.sectionAt(lessonLength(), current);
+const sectionParts = ({ start, end }) => Array.from({ length: end - start }, (_, i) => start + i);
+
+function clipSize(clip) {
+  return clip.groupCount ? `${subscriptLesson.sections(clip.groupCount).length} bölüm, ${clip.groupCount} parça` : "";
+}
+
+function partLabel(clipId, groupIndex) {
+  const total = Number(globalCatalog.find((clip) => clip.id === clipId)?.groupCount);
+  if (!(groupIndex < total)) return `Parça ${groupIndex + 1}`;
+  const { index, count, part } = subscriptLesson.sectionAt(total, groupIndex);
+  return count > 1 ? `Bölüm ${index + 1}, parça ${part}` : `Parça ${part}`;
+}
+
 function updateLessonProgress() {
-  const total = groups.length;
-  const done = completedGroups.size;
-  $("stepCount").textContent = `Parça ${current + 1} / ${total}`;
+  const section = currentSection();
+  const parts = sectionParts(section);
+  const total = parts.length;
+  const done = parts.filter((index) => completedGroups.has(index)).length;
+  const place = `Parça ${section.part}/${total}`;
+  $("stepCount").textContent = isTrial ? `Deneme · ${place}`
+    : section.count > 1 ? `Bölüm ${section.index + 1}/${section.count} · ${place}` : place;
   $("progressPercent").textContent = `%${Math.round(done * 100 / total)}`;
   const track = $("lessonSteps");
   track.setAttribute("aria-valuemax", total);
   track.setAttribute("aria-valuenow", done);
-  track.replaceChildren(...groups.map((_, index) => {
+  track.replaceChildren(...parts.map((index) => {
     const step = document.createElement("span");
     if (completedGroups.has(index)) step.className = "done";
     else if (index === current) step.className = "current";
@@ -178,12 +199,12 @@ function render() {
   const isCompleted = completedGroups.has(current);
   selectedHintWord = null;
   activeHintState = isCompleted ? null : hintStateForPart();
-  isCurrentPartFirstTry = !isCompleted && !activeHintState?.used;
+  isCurrentPartFirstTry = !isCompleted && !activeHintState?.used && !activeHintState?.revealed;
 
   updateLessonProgress();
 
   // Segment meta
-  $("segmentNumber").textContent = `PARÇA ${String(current + 1).padStart(2, "0")}`;
+  $("segmentNumber").textContent = `PARÇA ${currentSection().part}`;
   $("segmentTime").textContent = `${stamp(group.start)} — ${stamp(group.end)}`;
 
   if ($("prevPartButton")) {
@@ -268,38 +289,54 @@ async function renderSaveStudyTools() {
 }
 
 function renderSidebar() {
-  $("segmentList").innerHTML = groups
-    .map((g, i) => {
-      let icon = ICONS.locked;
-      let text = "Kilitli";
-      let statusClass = "";
+  const open = currentSection();
+  const partMarkup = (i, number) => {
+    const g = groups[i];
+    let icon = ICONS.locked;
+    let text = "Kilitli";
+    let statusClass = "";
 
-      if (completedGroups.has(i)) {
-        icon = ICONS.done;
-        text = g.sentences.map((s) => s.text).join(" ");
-        statusClass = " done";
-        if (i === current) statusClass += " active";
-      } else if (i === current) {
-        icon = ICONS.active;
-        text = "Şimdi çalışıyor";
-        statusClass = " active";
-      } else if (i <= furthestGroup) {
-        icon = ICONS.active;
-        text = "Devam et";
-        statusClass = " unlocked";
-      }
+    if (completedGroups.has(i)) {
+      icon = ICONS.done;
+      text = escapeHtml(g.sentences.map((s) => s.text).join(" "));
+      statusClass = " done";
+      if (i === current) statusClass += " active";
+    } else if (i === current) {
+      icon = ICONS.active;
+      text = "Şimdi çalışıyor";
+      statusClass = " active";
+    } else if (i <= furthestGroup) {
+      icon = ICONS.active;
+      text = "Devam et";
+      statusClass = " unlocked";
+    }
 
-      return `<button class="segment-item${statusClass}" data-index="${i}">
+    return `<button type="button" class="segment-item${statusClass}" data-index="${i}">
         <div class="seg-status-icon">${icon}</div>
         <div class="seg-content">
-          <span class="time">${stamp(g.start)}</span>
+          <span class="time">Parça ${number} · ${stamp(g.start)}</span>
           <p>${text}</p>
         </div>
       </button>`;
-    })
-    .join("");
+  };
 
-  document.querySelectorAll(".segment-item").forEach((btn) => {
+  const sections = subscriptLesson.sections(lessonLength());
+  $("segmentList").innerHTML = sections.map((section, index) => {
+    const parts = sectionParts(section);
+    const list = index === open.index ? parts.map((i, n) => partMarkup(i, n + 1)).join("") : "";
+    if (sections.length === 1) return list;
+    const done = parts.filter((i) => completedGroups.has(i)).length;
+    const status = done === parts.length ? "Tamamlandı"
+      : section.start > furthestGroup ? "Kilitli" : `${done}/${parts.length}`;
+    // Opening another section goes to its first unfinished part.
+    const target = parts.find((i) => !completedGroups.has(i)) ?? section.start;
+    return `<button type="button" class="section-item" data-index="${target}"
+        ${index === open.index ? 'aria-current="true"' : ""} ${section.start > furthestGroup ? "disabled" : ""}>
+        <strong>Bölüm ${index + 1}</strong><span>${status}</span>
+      </button>${list}`;
+  }).join("");
+
+  $("segmentList").querySelectorAll("[data-index]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const i = Number(btn.dataset.index);
       if (i <= furthestGroup) {
@@ -514,6 +551,7 @@ function updateHintButtonLabel() {
   const remaining = HINT_LIMIT - (activeHintState?.used ?? HINT_LIMIT);
   $("hintCount").textContent = remaining ? `${remaining} İPUCU HAKKI` : "İPUCU TÜKENDİ";
   $("hintButton").disabled = remaining === 0 || !!activeHintState?.meaning?.pending || completedGroups.has(current);
+  $("revealButton").disabled = completedGroups.has(current) || !hintWords().some((word) => revealableLetters(word).length);
 }
 
 function giveHint() {
@@ -577,57 +615,87 @@ function giveHint() {
   return true;
 }
 
+function revealWord() {
+  if (clipLoading || pendingClipReset?.clipId === currentDataFile) return;
+  const state = activeHintState;
+  if (!state || completedGroups.has(current)) return;
+  const words = hintWords();
+  const target = words.includes(selectedHintWord) && revealableLetters(selectedHintWord).length
+    ? selectedHintWord : words.find((word) => revealableLetters(word).length);
+  if (!target) return;
+
+  const key = hintWordKey(target);
+  const indices = state.letters.get(key) ?? new Set();
+  revealableLetters(target).forEach((index) => indices.add(index));
+  state.letters.set(key, indices);
+  state.revealed = true;
+  isCurrentPartFirstTry = false;
+  currentStreak = 0;
+  updateStreakUI();
+  target.classList.remove("is-wrong");
+  showLetterHints(target, indices);
+  queueForReview([target.dataset.word]);
+
+  const feedback = $("feedback");
+  feedback.className = "feedback partial";
+  feedback.textContent = `Kelime: “${target.dataset.word}”. Bu parça ilk denemede bilindi sayılmayacak.`;
+  updateHintButtonLabel();
+  focusOpenTile();
+}
+
+// Move to the first letter that is still empty or wrong, else to the check button.
+function focusOpenTile() {
+  const tile = $("fillSentence").querySelector(".tile-char-input.is-wrong:not([readonly])")
+    ?? [...$("fillSentence").querySelectorAll(".tile-char-input:not([readonly])")].find((input) => !input.value);
+  (tile ?? $("checkButton")).focus({ preventScroll: true });
+}
+
+function queueForReview(words) {
+  if (!authToken || !currentDataFile || !words.length) return;
+  apiRequest("/api/review-items", {
+    method: "POST",
+    body: JSON.stringify({ clipId: currentDataFile, groupIndex: current, words })
+  }).catch(() => {});
+}
+
 // ─── Cevap Kontrolü & Oyunlaştırma ────────────────────────────────────────────
 function checkAnswer() {
   if (clipLoading || pendingClipReset?.clipId === currentDataFile || completedGroups.has(current)) return;
   const wordGroups = [...document.querySelectorAll(".word-tiles-group")];
   const feedback = $("feedback");
 
-  let allFilled = true;
-  let allCorrect = true;
-  const incompleteWords = [];
-  const wrongWords = [];
-
-  if (wordGroups.some((group) => [...group.querySelectorAll(".tile-char-input")].some((input) => !input.value.trim()))) {
+  // "-" stands for a character that normalize() drops, so it still counts as filled.
+  const letters = (tiles, read) => tiles.map((tile) => read(tile).trim() && (normalize(read(tile)) || "-"));
+  const results = subscriptLesson.checkWords(wordGroups.map((group) => {
+    const tiles = [...group.querySelectorAll(".tile-char-input")];
+    return { actual: letters(tiles, (tile) => tile.value), expected: letters(tiles, (tile) => tile.dataset.expected) };
+  }));
+  const count = (result) => results.filter((entry) => entry === result).length;
+  const empty = count("empty");
+  if (empty === results.length) {
     feedback.className = "feedback partial";
-    feedback.textContent = "Önce boşlukları doldur.";
+    feedback.textContent = "Önce en az bir kelimeyi tamamla. Hiç duyamadıysan ipucu alabilir veya kelimeyi görebilirsin.";
     return;
   }
 
-  wordGroups.forEach((groupEl) => {
+  // Only finished words are judged; the rest stay open without a penalty.
+  const wrongWords = [];
+  wordGroups.forEach((groupEl, index) => {
+    const result = results[index];
     const tiles = [...groupEl.querySelectorAll(".tile-char-input")];
-    const userWord = normalize(tiles.map((t) => t.value).join(""));
-    const targetWord = normalize(tiles.map((t) => t.dataset.expected).join(""));
-
-    if (userWord.length < targetWord.length) {
-      allFilled = false;
-      incompleteWords.push(groupEl.dataset.word);
-    }
-
-    const isMatch = userWord === targetWord;
     groupEl.classList.remove("is-correct", "is-wrong");
+    tiles.forEach((tile) => tile.classList.remove("is-correct", "is-wrong"));
+    if (result === "empty") return;
     tiles.forEach((tile) => {
-      tile.classList.remove("is-correct", "is-wrong");
-      const actual = normalize(tile.value);
-      const expected = normalize(tile.dataset.expected);
-      tile.classList.add(actual && actual === expected ? "is-correct" : "is-wrong");
+      const matches = normalize(tile.value) === normalize(tile.dataset.expected);
+      tile.classList.add(matches ? "is-correct" : "is-wrong");
+      if (result === "right") tile.readOnly = true;
     });
     void groupEl.offsetWidth; // Reflow tetikle
-
-    if (isMatch) {
-      groupEl.classList.add("is-correct");
-    } else {
-      groupEl.classList.add("is-wrong");
-      allCorrect = false;
-      wrongWords.push(groupEl.dataset.word);
-    }
+    groupEl.classList.add(result === "right" ? "is-correct" : "is-wrong");
+    if (result === "wrong") wrongWords.push(groupEl.dataset.word);
   });
-
-  if (!allFilled) {
-    feedback.className = "feedback partial";
-    feedback.textContent = "Önce boşlukları doldur.";
-    return;
-  }
+  const allCorrect = count("right") === results.length;
 
   if (allCorrect) {
     completedGroups.add(current);
@@ -638,7 +706,7 @@ function checkAnswer() {
     // Streak (Seri) Güncelleme
     currentStreak++;
     if (currentStreak > maxStreak) maxStreak = currentStreak;
-    if (isCurrentPartFirstTry) firstTrySuccessCount++;
+    if (isCurrentPartFirstTry) firstTryParts.add(current);
 
     updateStreakUI();
 
@@ -695,7 +763,11 @@ function checkAnswer() {
     setTimeout(() => {
       if (current !== completedIndex || clipLoadSequence !== completedLoad || progressRevision !== completedRevision
           || pendingClipReset?.clipId === completedClipId) return;
-      if (current < groups.length - 1) {
+      const section = currentSection();
+      const sectionDone = sectionParts(section).every((index) => completedGroups.has(index));
+      if (section.count > 1 && sectionDone && completedGroups.size < groups.length) {
+        showSectionModal(section);
+      } else if (current < groups.length - 1) {
         current++;
         render();
         play(true);
@@ -705,18 +777,22 @@ function checkAnswer() {
       }
     }, 1100);
   } else {
-    // Hatalı cevapta streak sıfırlanır
-    currentStreak = 0;
-    isCurrentPartFirstTry = false;
-    updateStreakUI();
-    feedback.className = "feedback partial";
-    feedback.textContent = "Bazı cevaplar yanlış. İşaretli alanları tekrar dene.";
-    if (authToken && currentDataFile && wrongWords.length) {
-      apiRequest('/api/review-items', {
-        method: 'POST',
-        body: JSON.stringify({ clipId: currentDataFile, groupIndex: current, words: wrongWords })
-      }).catch(() => {});
+    if (wrongWords.length) {
+      // Hatalı cevapta streak sıfırlanır
+      currentStreak = 0;
+      isCurrentPartFirstTry = false;
+      updateStreakUI();
+      queueForReview(wrongWords);
     }
+    const right = count("right");
+    feedback.className = "feedback partial";
+    feedback.textContent = [
+      right && `${right} kelime doğru`,
+      wrongWords.length && `${wrongWords.length} kelime yanlış`,
+      empty && `${empty} kelime eksik`
+    ].filter(Boolean).join(", ") + (wrongWords.length ? ". İşaretli yerleri tekrar dene." : ". Kalanları doldur.");
+    updateHintButtonLabel();
+    focusOpenTile();
   }
 }
 
@@ -735,12 +811,37 @@ function updateStreakUI() {
 }
 
 // ─── Final Tebrik Modalı ve Konfeti Efekti ────────────────────────────────────
+function showSectionModal(section) {
+  const parts = sectionParts(section);
+  const firstTry = parts.filter((index) => firstTryParts.has(index)).length;
+  const sections = subscriptLesson.sections(groups.length);
+  const isDone = (entry) => sectionParts(entry).every((index) => completedGroups.has(index));
+  const left = sections.filter((entry) => !isDone(entry)).length;
+
+  $("sectionModalTitle").textContent = `Bölüm ${section.index + 1} tamam!`;
+  $("sectionModalCopy").textContent = firstTry
+    ? `${parts.length} parçanın ${firstTry} tanesini ilk denemede bildin.`
+    : `${parts.length} parçanın hepsini tamamladın.`;
+  $("sectionModalDots").replaceChildren(...sections.map((entry) => {
+    const dot = document.createElement("span");
+    dot.classList.toggle("done", isDone(entry));
+    return dot;
+  }));
+  $("sectionModalLeft").textContent = `Klibin bitmesine ${left} bölüm kaldı.`;
+
+  // The next section is ready behind the dialog, also when it is closed with Escape.
+  current = groups.findIndex((_, index) => !completedGroups.has(index));
+  render();
+  $("sectionModal").showModal();
+  launchConfetti();
+}
+
 function showCompletionModal() {
   const modal = $("completionModal");
   if (!modal) return;
 
   const total = groups.length;
-  const accuracy = Math.round((firstTrySuccessCount / total) * 100);
+  const accuracy = Math.round((firstTryParts.size / total) * 100);
 
   $("statAccuracy").textContent = `%${accuracy}`;
   $("statMaxStreak").textContent = `${maxStreak}`;
@@ -768,7 +869,7 @@ async function loadNextRecommendation() {
     if (!recommendation) return;
     $("nextRecommendationReason").textContent = String(reason || "Sıradaki klip").toUpperCase();
     $("nextRecommendationTitle").textContent = recommendation.title;
-    $("nextRecommendationMeta").textContent = `${recommendation.level || "B1"} · ${recommendation.groupCount || recommendation.sentenceCount || "Kısa"} parça`;
+    $("nextRecommendationMeta").textContent = `${recommendation.level || "B1"} · ${clipSize(recommendation)}`;
     $("nextRecommendationBtn").dataset.clipId = recommendation.id;
     container.hidden = false;
   } catch {
@@ -847,9 +948,11 @@ function launchConfetti() {
 
 // ─── Klavye Kısayolları (Keyboard Shortcuts) ──────────────────────────────────
 function setupKeyboardShortcuts() {
+  if (keyboardShortcutsReady) return;
+  keyboardShortcutsReady = true;
   window.addEventListener("keydown", (e) => {
     // Sadece öğrenme sayfasındayken kısayollar geçerlidir
-    if (sectionForPath(window.location.pathname) !== "learn" || $("libraryModal")?.open || $("faceEditor").open) return;
+    if (sectionForPath(window.location.pathname) !== "learn" || $("libraryModal")?.open || $("sectionModal").open || $("faceEditor").open) return;
     const targetTag = e.target.tagName.toLowerCase();
     if (targetTag === "input" || targetTag === "textarea" || targetTag === "button" || targetTag === "a") return;
 
@@ -871,6 +974,15 @@ $("listenButton").addEventListener("click", togglePlayPause);
 $("videoOverlay").addEventListener("click", togglePlayPause);
 $("checkButton").addEventListener("click", checkAnswer);
 $("hintButton").addEventListener("click", giveHint);
+$("revealButton").addEventListener("click", revealWord);
+$("sectionContinue").addEventListener("click", () => {
+  $("sectionModal").close();
+  play(true);
+});
+$("sectionStop").addEventListener("click", () => {
+  $("sectionModal").close();
+  showSection("profile");
+});
 
 $("prevPartButton").addEventListener("click", () => {
   if (current > 0) {
@@ -928,7 +1040,7 @@ async function resetActiveClipProgress() {
       furthestGroup = 0;
       currentStreak = 0;
       maxStreak = 0;
-      firstTrySuccessCount = 0;
+      firstTryParts = new Set();
       closeCompletionModal();
       updateStreakUI();
       render();
@@ -960,12 +1072,8 @@ let globalCatalog = [];
 let currentDataFile = "";
 let libraryQuery = "";
 let libraryLevel = "all";
-let libraryTopic = "all";
-let libraryAccent = "all";
-let libraryDuration = "all";
-let libraryDifficulty = "all";
 let libraryPage = 1;
-const LIBRARY_PAGE_SIZE = 4;
+const LIBRARY_PAGE_SIZE = 24;
 
 let authToken = "";
 let authUser = null;
@@ -1092,7 +1200,7 @@ async function transferTrial(clipId, progressData) {
         firstTry: part.firstTry, attempts: part.attempts
       })
     });
-    progressData.progress.push({ group_index: groupIndex, completed: true });
+    progressData.progress.push({ group_index: groupIndex, completed: true, first_try: part.firstTry });
   }
   sessionStorage.removeItem(trialKey);
   sessionStorage.removeItem("subscript_is_new_user");
@@ -1326,10 +1434,11 @@ async function loadUserStats() {
     }
     $("badgeCount").textContent = `${earned} / ${milestones.length} tamamlandı`;
     $("profileResumeAction").textContent = stats.lastProgress ? "Çalışmaya dön" : "Pratiğe başla";
+    if (stats.lastProgress && !globalCatalog.length) await loadCatalog().catch(() => {});
     if ($("profileResumeTitle") && stats.lastProgress) {
       $("profileResumeTitle").textContent = stats.lastProgress.clipTitle;
       $("profileResumeMeta").textContent =
-        `Parça ${Number(stats.lastProgress.groupIndex) + 1} tamamlandı. Devam etmek için klibe dön.`;
+        `${partLabel(stats.lastProgress.clipId, Number(stats.lastProgress.groupIndex))} tamamlandı. Kaldığın yerden devam et.`;
       if (!localStorage.getItem("subscript_last_clip")) {
         localStorage.setItem("subscript_last_clip", stats.lastProgress.clipId);
       }
@@ -1350,13 +1459,14 @@ async function loadReviewQueue() {
   if (!authToken || !card || !list) return;
   try {
     const { items } = await apiRequest("/api/review-items");
+    if (!globalCatalog.length) await loadCatalog().catch(() => {});
     const reviewItems = Array.isArray(items) ? items : [];
     card.hidden = reviewItems.length === 0;
     if (!reviewItems.length) return;
     $("reviewQueueCount").textContent = `${reviewItems.length} ÖĞE`;
     list.innerHTML = reviewItems.slice(0, 3).map((item) => `
       <button type="button" class="review-queue-item" data-clip-id="${escapeHtml(item.clip_id)}" data-group-index="${Number(item.group_index)}">
-        <span><strong>${escapeHtml(item.word)}</strong><small>${escapeHtml(item.clipTitle)} · Parça ${Number(item.group_index) + 1}</small></span>
+        <span><strong>${escapeHtml(item.word)}</strong><small>${escapeHtml(item.clipTitle)} · ${partLabel(item.clip_id, Number(item.group_index))}</small></span>
         <span aria-hidden="true">→</span>
       </button>
     `).join("");
@@ -1659,6 +1769,17 @@ async function loadAdminView() {
   return adminViewLoading;
 }
 
+// A new device has no saved clip, so ask the account which one was studied last.
+async function lastStudiedClip() {
+  if (!authToken) return null;
+  try {
+    const clipId = (await apiRequest("/api/stats")).lastProgress?.clipId;
+    return globalCatalog.some((clip) => clip.id === clipId) ? clipId : null;
+  } catch {
+    return null;
+  }
+}
+
 async function ensureLearnView() {
   if (learnViewLoaded || learnViewLoading) return learnViewLoading;
   learnViewLoading = (async () => {
@@ -1679,7 +1800,8 @@ async function ensureLearnView() {
       // Yeni kayıt oldu: Sinematik karşılama ve klip seçme ekranını aç
       openCinematicOnboarding();
     } else {
-      const dataFile = params.get("data") || localStorage.getItem("subscript_last_clip") || globalCatalog[0]?.id;
+      const dataFile = params.get("data") || localStorage.getItem("subscript_last_clip")
+        || await lastStudiedClip() || globalCatalog[0]?.id;
       if (!dataFile) {
         document.body.innerHTML = "<p style='padding:2rem'>Henüz hiç klip eklenmemiş.</p>";
         return;
@@ -2132,20 +2254,15 @@ function renderLibraryGrid() {
   const filteredCatalog = globalCatalog.filter((item) => {
     const level = String(item.level || "B1").toUpperCase();
     const matchesLevel = libraryLevel === "all" || level === libraryLevel;
-    const duration = Number(item.durationSeconds || 0);
-    const matchesTopic = libraryTopic === "all" || item.topic === libraryTopic;
-    const matchesAccent = libraryAccent === "all" || item.accent === libraryAccent;
-    const matchesDifficulty = libraryDifficulty === "all" || item.difficulty === libraryDifficulty;
-    const matchesDuration = libraryDuration === "all" || (libraryDuration === "short" && duration < 120) || (libraryDuration === "medium" && duration >= 120 && duration <= 240) || (libraryDuration === "long" && duration > 240);
     const matchesQuery = !normalizedQuery ||
       `${item.title || ""} ${item.topic || ""}`.toLowerCase().includes(normalizedQuery);
-    return matchesLevel && matchesTopic && matchesAccent && matchesDifficulty && matchesDuration && matchesQuery;
+    return matchesLevel && matchesQuery;
   });
 
   if (filteredCatalog.length === 0) {
     const emptyMessage = globalCatalog.length === 0
       ? "Henüz kayıtlı klip bulunmuyor."
-      : "Bu filtrelerle eşleşen klip bulunamadı.";
+      : "Bu aramaya uyan klip bulunamadı.";
     grid.innerHTML = `<p class="library-empty" role="status">${emptyMessage}</p>`;
     if (pagination) pagination.hidden = true;
     return;
@@ -2173,8 +2290,7 @@ function renderLibraryGrid() {
           <div class="clip-card-body">
             <h4 class="clip-card-title">${escapeHtml(item.title)} <span class="clip-card-level-tag">· ${escapeHtml(level)}</span></h4>
             <div class="clip-card-meta">
-              <span>${item.groupCount || "?"} Parça</span>
-              <span>${item.sentenceCount || "?"} Cümle</span>
+              <span>${clipSize(item)}</span>
               <span>${escapeHtml(item.accent === "british" ? "Britanya" : "Amerikan")} · ${escapeHtml(item.difficulty === "easy" ? "Kolay" : item.difficulty === "hard" ? "Zor" : "Orta")}</span>
             </div>
           </div>
@@ -2239,7 +2355,6 @@ async function switchClip(dataFile) {
   window.history.pushState({}, "", url);
 
   currentStreak = 0;
-  firstTrySuccessCount = 0;
   updateStreakUI();
 
   setAppLoading(true, "Klip yükleniyor…");
@@ -2275,7 +2390,7 @@ async function loadClipData(dataFile, loadSequence) {
 
   const resuming = !isTrial && trialParts.length > 0;
   if (isTrial) {
-    progressData.progress = trialParts.map((_, group_index) => ({ group_index, completed: true }));
+    progressData.progress = trialParts.map(({ firstTry }, group_index) => ({ group_index, completed: true, first_try: firstTry }));
   } else if (resuming) {
     try {
       await transferTrial(dataFile, progressData);
@@ -2294,20 +2409,20 @@ async function loadClipData(dataFile, loadSequence) {
       .map((entry) => Number(entry.group_index))
       .filter((index) => Number.isInteger(index) && index >= 0 && index < groups.length)
   );
+  firstTryParts = new Set(
+    progressData.progress.filter((entry) => entry.completed && entry.first_try).map((entry) => Number(entry.group_index))
+  );
   const firstIncomplete = groups.findIndex((_, index) => !completedGroups.has(index));
   furthestGroup = Math.min(
     groups.length - 1,
     Math.max(0, ...completedGroups, firstIncomplete === -1 ? groups.length - 1 : firstIncomplete)
   );
-  const savedGroup = Number(localStorage.getItem(`subscript_last_group_${dataFile}`));
-  const hasSavedGroup = !isTrial && !resuming && Number.isInteger(savedGroup) &&
-    savedGroup >= 0 &&
-    savedGroup <= furthestGroup;
-  current = hasSavedGroup
-    ? savedGroup
-    : firstIncomplete === -1
-      ? groups.length - 1
-      : firstIncomplete;
+  current = subscriptLesson.startGroup({
+    saved: isTrial || resuming ? null : localStorage.getItem(`subscript_last_group_${dataFile}`),
+    completed: completedGroups,
+    total: groups.length,
+    furthest: furthestGroup
+  });
   $("clipTitle").textContent = data.title;
   if ($("heroClipTitle")) $("heroClipTitle").textContent = data.title;
   if ($("learnHero")) $("learnHero").style.setProperty("--hero-image", `url("https://img.youtube.com/vi/${data.youtubeId}/maxresdefault.jpg")`);
@@ -2406,16 +2521,6 @@ async function init() {
       renderLibraryGrid();
     });
   }
-  [["libraryTopicFilter", "libraryTopic"], ["libraryAccentFilter", "libraryAccent"], ["libraryDurationFilter", "libraryDuration"], ["libraryDifficultyFilter", "libraryDifficulty"]].forEach(([id, state]) => {
-    $(id)?.addEventListener("change", (event) => {
-      if (state === "libraryTopic") libraryTopic = event.target.value;
-      if (state === "libraryAccent") libraryAccent = event.target.value;
-      if (state === "libraryDuration") libraryDuration = event.target.value;
-      if (state === "libraryDifficulty") libraryDifficulty = event.target.value;
-      libraryPage = 1;
-      renderLibraryGrid();
-    });
-  });
   if ($("heroStartButton")) {
     $("heroStartButton").addEventListener("click", () => {
       $("mainLayout").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2628,7 +2733,7 @@ async function renderCinematicCatalog(userLevel) {
       </div>
       <div class="cinematic-clip-meta">
         <strong>${escapeHtml(clip.title)}</strong>
-        <small>${escapeHtml(clip.level || "B1")} · ${escapeHtml(clip.sentenceCount || clip.groupCount || "10+")} parça</small>
+        <small>${escapeHtml(clip.level || "B1")} · ${clipSize(clip)}</small>
         <div class="cinematic-clip-btn">
           <span>Bu kliple başla</span>
           <span>↗</span>
